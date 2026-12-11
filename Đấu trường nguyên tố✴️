@@ -1,0 +1,132 @@
+local Players,RunService,UIS,Lighting,SoundService,Debris=game:GetService("Players"),game:GetService("RunService"),game:GetService("UserInputService"),game:GetService("Lighting"),game:GetService("SoundService"),game:GetService("Debris")
+local LP=Players.LocalPlayer if not LP then Players:GetPropertyChangedSignal("LocalPlayer"):Wait() LP=Players.LocalPlayer end
+local SAVE_FILE,sessionSavedCfg="EA_RoundHub_SaveConfig.json",nil
+local Cfg={Lang="VN",Tab="Combat",Esp=false,WalkSpeedVal=16,WalkSpeedOn=false,Fly=false,FlySpeed=48,Fullbright=false,Bright=14,NoStun=false,InstantRespawn=false,FixLag1=false,FixLag2=false,Theme="Ocean",AutoHue=false,SkyTheme=true,SaveOnLoad=false}
+local function resetAllFeaturesOff() Cfg.Esp,Cfg.WalkSpeedOn,Cfg.Fly,Cfg.NoStun,Cfg.InstantRespawn,Cfg.Fullbright,Cfg.FixLag1,Cfg.FixLag2=false,false,false,false,false,false,false,false end
+resetAllFeaturesOff()
+local function canUseFileIO() return type(writefile)=="function" and type(readfile)=="function" end
+local function serializeStateTable() return {Lang=Cfg.Lang,Esp=Cfg.Esp==true,WalkSpeedVal=tonumber(Cfg.WalkSpeedVal) or 16,WalkSpeedOn=Cfg.WalkSpeedOn==true,Fly=Cfg.Fly==true,FlySpeed=tonumber(Cfg.FlySpeed) or 48,Fullbright=Cfg.Fullbright==true,Bright=tonumber(Cfg.Bright) or 14,NoStun=Cfg.NoStun==true,InstantRespawn=Cfg.InstantRespawn==true,FixLag1=Cfg.FixLag1==true,FixLag2=Cfg.FixLag2==true,Theme=tostring(Cfg.Theme or "Ocean"),AutoHue=Cfg.AutoHue==true,SkyTheme=Cfg.SkyTheme==true} end
+local function encodeLuaTable(tbl) local parts={} for k,v in pairs(tbl) do local vs=type(v)=="boolean" and (v and "true" or "false") or (type(v)=="number" and tostring(v) or string.format("%q",tostring(v))) table.insert(parts,string.format("[%q]=%s",tostring(k),vs)) end return "return {"..table.concat(parts,",").."}" end
+local function decodeLuaTable(raw) if type(raw)~="string" or raw=="" then return nil end local fn=loadstring(raw) if type(fn)~="function" then return nil end local ok,res=pcall(fn) return (ok and type(res)=="table") and res or nil end
+local function saveCurrentFeatures() local d=serializeStateTable() sessionSavedCfg=d if canUseFileIO() then pcall(function() writefile(SAVE_FILE,encodeLuaTable(d)) end) end end
+local function clearSavedFeatures() sessionSavedCfg=nil if type(delfile)=="function" and type(isfile)=="function" then pcall(function() if isfile(SAVE_FILE) then delfile(SAVE_FILE) end end) elseif canUseFileIO() then pcall(function() writefile(SAVE_FILE,"return {}") end) end end
+local function loadSavedFeaturesIfEnabled()
+	local loaded=nil
+	if canUseFileIO() then local ex=true if type(isfile)=="function" then local ok,r=pcall(isfile,SAVE_FILE) ex=ok and r==true end if ex then local ok,raw=pcall(readfile,SAVE_FILE) if ok then loaded=decodeLuaTable(raw) end end end
+	if not loaded and type(sessionSavedCfg)=="table" then loaded=sessionSavedCfg end
+	if type(loaded)=="table" then
+		if loaded.Lang=="VN" or loaded.Lang=="US" then Cfg.Lang=loaded.Lang end
+		if type(loaded.Theme)=="string" then Cfg.Theme=loaded.Theme end
+		if type(loaded.AutoHue)=="boolean" then Cfg.AutoHue=loaded.AutoHue end
+		if type(loaded.SkyTheme)=="boolean" then Cfg.SkyTheme=loaded.SkyTheme end
+		if type(loaded.WalkSpeedVal)=="number" then Cfg.WalkSpeedVal=math.clamp(loaded.WalkSpeedVal,1,60) end
+		if type(loaded.FlySpeed)=="number" then Cfg.FlySpeed=math.clamp(loaded.FlySpeed,1,60) end
+		if type(loaded.Bright)=="number" then Cfg.Bright=math.clamp(loaded.Bright,1,20) end
+		Cfg.Esp,Cfg.WalkSpeedOn,Cfg.Fly,Cfg.NoStun=loaded.Esp==true,loaded.WalkSpeedOn==true,loaded.Fly==true,loaded.NoStun==true
+		Cfg.InstantRespawn,Cfg.Fullbright,Cfg.FixLag1,Cfg.FixLag2=loaded.InstantRespawn==true,loaded.Fullbright==true,loaded.FixLag1==true,loaded.FixLag2==true
+		Cfg.SaveOnLoad,sessionSavedCfg=true,loaded
+	end
+end
+local Themes={
+	Ocean={NameVN="Xanh đại dương",NameUS="Ocean Blue",WinBg=Color3.fromRGB(14,20,34),HdrBg=Color3.fromRGB(22,32,54),PanelBg=Color3.fromRGB(19,27,45),ItemBg=Color3.fromRGB(27,38,62),Accent=Color3.fromRGB(56,152,255),TextSoft=Color3.fromRGB(165,222,255),G1=Color3.fromRGB(75,195,255),G2=Color3.fromRGB(130,115,255),G3=Color3.fromRGB(80,235,185)},
+	Chroma={NameVN="Bảy màu RGB",NameUS="Chroma Rainbow",Rainbow=true,WinBg=Color3.fromRGB(16,15,26),HdrBg=Color3.fromRGB(25,23,40),PanelBg=Color3.fromRGB(20,19,33),ItemBg=Color3.fromRGB(30,28,48),Accent=Color3.fromRGB(255,85,145),TextSoft=Color3.fromRGB(215,240,255),G1=Color3.fromRGB(255,75,75),G2=Color3.fromRGB(85,255,145),G3=Color3.fromRGB(75,175,255)},
+	CyberNeon={NameVN="Cyber Neon",NameUS="Cyber Neon",WinBg=Color3.fromRGB(12,18,30),HdrBg=Color3.fromRGB(18,28,48),PanelBg=Color3.fromRGB(15,23,39),ItemBg=Color3.fromRGB(23,34,56),Accent=Color3.fromRGB(0,230,210),TextSoft=Color3.fromRGB(150,255,245),G1=Color3.fromRGB(0,240,255),G2=Color3.fromRGB(255,55,180),G3=Color3.fromRGB(120,255,100)},
+	NeonViolet={NameVN="Tím neon",NameUS="Neon Violet",WinBg=Color3.fromRGB(20,14,34),HdrBg=Color3.fromRGB(32,22,54),PanelBg=Color3.fromRGB(27,19,46),ItemBg=Color3.fromRGB(39,28,66),Accent=Color3.fromRGB(152,82,255),TextSoft=Color3.fromRGB(214,178,255),G1=Color3.fromRGB(185,95,255),G2=Color3.fromRGB(255,105,195),G3=Color3.fromRGB(95,215,255)},
+	Emerald={NameVN="Ngọc lục bảo",NameUS="Emerald Mint",WinBg=Color3.fromRGB(12,24,24),HdrBg=Color3.fromRGB(18,38,38),PanelBg=Color3.fromRGB(16,32,33),ItemBg=Color3.fromRGB(24,46,48),Accent=Color3.fromRGB(38,196,152),TextSoft=Color3.fromRGB(155,245,215),G1=Color3.fromRGB(65,235,185),G2=Color3.fromRGB(75,195,255),G3=Color3.fromRGB(155,250,130)},
+	Crimson={NameVN="Hồng ngọc",NameUS="Crimson Rose",WinBg=Color3.fromRGB(28,14,22),HdrBg=Color3.fromRGB(44,20,32),PanelBg=Color3.fromRGB(36,18,28),ItemBg=Color3.fromRGB(52,26,40),Accent=Color3.fromRGB(235,72,112),TextSoft=Color3.fromRGB(255,175,196),G1=Color3.fromRGB(255,95,135),G2=Color3.fromRGB(255,165,85),G3=Color3.fromRGB(190,95,255)},
+	Sunset={NameVN="Hoàng hôn",NameUS="Sunset Flare",WinBg=Color3.fromRGB(28,16,14),HdrBg=Color3.fromRGB(45,24,18),PanelBg=Color3.fromRGB(36,20,16),ItemBg=Color3.fromRGB(52,29,22),Accent=Color3.fromRGB(255,118,62),TextSoft=Color3.fromRGB(255,198,160),G1=Color3.fromRGB(255,90,115),G2=Color3.fromRGB(255,190,65),G3=Color3.fromRGB(255,125,210)},
+	Frost={NameVN="Băng tuyết",NameUS="Arctic Frost",WinBg=Color3.fromRGB(13,22,32),HdrBg=Color3.fromRGB(20,34,50),PanelBg=Color3.fromRGB(17,29,42),ItemBg=Color3.fromRGB(25,41,58),Accent=Color3.fromRGB(115,215,255),TextSoft=Color3.fromRGB(205,242,255),G1=Color3.fromRGB(130,225,255),G2=Color3.fromRGB(185,245,255),G3=Color3.fromRGB(95,155,255)},
+	Gold={NameVN="Hoàng kim",NameUS="Royal Gold",WinBg=Color3.fromRGB(26,21,12),HdrBg=Color3.fromRGB(40,32,18),PanelBg=Color3.fromRGB(34,27,15),ItemBg=Color3.fromRGB(48,39,22),Accent=Color3.fromRGB(232,172,52),TextSoft=Color3.fromRGB(255,226,155),G1=Color3.fromRGB(255,205,75),G2=Color3.fromRGB(255,135,65),G3=Color3.fromRGB(120,225,255)},
+	Midnight={NameVN="Bóng đêm",NameUS="Midnight Slate",WinBg=Color3.fromRGB(13,15,22),HdrBg=Color3.fromRGB(21,24,35),PanelBg=Color3.fromRGB(18,21,31),ItemBg=Color3.fromRGB(26,30,44),Accent=Color3.fromRGB(110,135,215),TextSoft=Color3.fromRGB(195,208,240),G1=Color3.fromRGB(130,155,255),G2=Color3.fromRGB(90,210,235),G3=Color3.fromRGB(180,135,255)}
+}
+local ThemeOrder={"Ocean","Chroma","CyberNeon","NeonViolet","Emerald","Crimson","Sunset","Frost","Gold","Midnight"}
+local function curTheme() return Themes[Cfg.Theme] or Themes.Ocean end
+local liveHueAngle=0
+local function getEspThemeColors()
+	local th=curTheme()
+	if th.Rainbow then return Color3.fromHSV((liveHueAngle/360)%1,0.88,1),Color3.fromHSV(((liveHueAngle+115)/360)%1,0.88,1),Color3.fromHSV(((liveHueAngle+115)/360)%1,0.35,1),th.HdrBg end
+	if Cfg.AutoHue then local hS,bH,bS=(liveHueAngle/360)%1,select(1,th.Accent:ToHSV()),select(2,th.Accent:ToHSV()) return Color3.fromHSV((bH+hS)%1,math.max(0.65,bS),1),Color3.fromHSV((bH+hS+0.18)%1,math.max(0.65,bS),1),th.TextSoft,th.HdrBg end
+	return th.Accent,th.G1 or th.G2 or th.Accent,th.TextSoft,th.HdrBg
+end
+local Txt={
+	VN={Author="Đấu trường nguyên tố ✴️ - by toilettowerdefensetga",AuthorLabel="Tác giả: toilettowerdefensetga",LoadTitle="ĐANG TẢI MENU...",LoadDone="Hoàn tất (100%)",TabCombat="Combat",TabUtil="Tiện ích",TabVisual="ESP & Sáng",TabFix="Fix Lag",TabColor="Màu menu",TabSys="Cài đặt",E="ESP người chơi",ResetEsp="Reset người chơi",InstantRespawn="Hồi sinh tức thì",TpSpawn="Dịch chuyển về Spawn",TpArena="Dịch chuyển ra Arena",TpDeath="Dịch chuyển lại vùng bị chết",WSOn="Bật tốc độ chạy",WS="Tốc độ chạy (1-60)",F="Bay tự do",FS="Tốc độ bay (1-60)",FB="Fullbright",B="Độ sáng (1-20)",NS="No Stun",FL1="Fix lag 1: Xóa bầu trời, skin & skill FX",FL2="Fix lag 2: Xóa fix lag cực hạn game",AutoHue="Tự động xoay viền bảy màu",SkyTheme="Bầu trời đổi theo màu menu",SaveOnLoad="Lưu chức năng khi bật script",ClearSaved="Xóa dữ liệu đã lưu",LangBtn="Ngôn ngữ: VN",Hide="Thu gọn",Unload="Xóa sạch (Về gốc)",OnTag="BẬT",OffTag="TẮT",ScriptOpened="Đã mở Script",NoDeathSpot="Chưa có vị trí chết"},
+	US={Author="Đấu trường nguyên tố ✴️ - by toilettowerdefensetga",AuthorLabel="Author: toilettowerdefensetga",LoadTitle="LOADING MENU...",LoadDone="Ready (100%)",TabCombat="Combat",TabUtil="Utilities",TabVisual="ESP & Light",TabFix="Fix Lag",TabColor="Menu Colors",TabSys="Settings",E="Player ESP",ResetEsp="Reset Players",InstantRespawn="Instant Respawn",TpSpawn="TP to Spawn",TpArena="TP to Arena",TpDeath="TP to Death Spot",WSOn="Enable Run Speed",WS="Run Speed (1-60)",F="Fly",FS="Fly Speed (1-60)",FB="Fullbright",B="Brightness (1-20)",NS="No Stun",FL1="Fix lag 1: No Sky, Skin & Skill FX",FL2="Fix lag 2: Extreme Game Lag Fix",AutoHue="Auto Rotate Chroma Hue",SkyTheme="Sky Matches Menu Color",SaveOnLoad="Save Active Features on Load",ClearSaved="Clear Saved Data",LangBtn="Language: US",Hide="Hide",Unload="Unload (Reset All)",OnTag="ON",OffTag="OFF",ScriptOpened="Script Opened",NoDeathSpot="No death spot saved"}
+}
+local function tr(k) return (Txt[Cfg.Lang] or Txt.VN)[k] or k end
+local function getGuiRoot()
+	local roots={} if type(gethui)=="function" then local ok,h=pcall(gethui) if ok and typeof(h)=="Instance" then table.insert(roots,h) end end
+	pcall(function() local cg=game:GetService("CoreGui") if cg and cg:FindFirstChild("RobloxGui") then table.insert(roots,cg.RobloxGui) end if cg then table.insert(roots,cg) end end)
+	local pg=LP:FindFirstChildOfClass("PlayerGui") or LP:WaitForChild("PlayerGui",10) if pg then table.insert(roots,pg) end
+	for _,r in ipairs(roots) do if pcall(function() local p=Instance.new("Frame") p.Name="_EA_Probe" p.Parent=r p:Destroy() end) then return r end end
+	return pg
+end
+local function ui(cls,pr,p) local ok,o=pcall(function() return Instance.new(cls) end) if not ok or not o then return nil end for k,v in pairs(pr or {}) do pcall(function() o[k]=v end) end if p then pcall(function() o.Parent=p end) end return o end
+local function round(p,r) if p then ui("UICorner",{CornerRadius=UDim.new(0,r)},p) end end
+local function circle(p) if p then ui("UICorner",{CornerRadius=UDim.new(1,0)},p) end end
+local unloaded,showFeatureToast,accentGradients=false,nil,{}
+local function playTing(mode) if unloaded then return end pcall(function() local s=Instance.new("Sound") s.Name,s.SoundId="EA_TingSound","rbxassetid://4590657391" s.Volume=mode=="open" and 0.75 or (mode=="on" and 0.65 or 0.5) s.PlaybackSpeed=mode=="open" and 1.15 or (mode=="on" and 1.25 or 0.92) s.Parent=LP:FindFirstChildOfClass("PlayerGui") or SoundService s:Play() Debris:AddItem(s,2) end) end
+local function addAccentStroke(parent,thick) local t=curTheme() local st=ui("UIStroke",{Thickness=thick or 1.8,Color=Color3.new(1,1,1)},parent) local grad=ui("UIGradient",{Color=ColorSequence.new({ColorSequenceKeypoint.new(0,t.G1),ColorSequenceKeypoint.new(0.33,t.G2),ColorSequenceKeypoint.new(0.67,t.G3),ColorSequenceKeypoint.new(1,t.G1)})},st) table.insert(accentGradients,grad) return grad end
+local function getAnchorPart(m) return m and (m:FindFirstChild("HumanoidRootPart") or m:FindFirstChild("UpperTorso") or m:FindFirstChild("Torso") or m:FindFirstChild("Head") or m:FindFirstChildWhichIsA("BasePart")) end
+local initialSpawnCF,lastDeathCF,lastLivePosCF,trackedDeathHum,respawnBusy=nil,nil,nil,nil,false
+local function captureInitialSpawn() if initialSpawnCF then return end local hrp=LP.Character and LP.Character:FindFirstChild("HumanoidRootPart") if hrp then initialSpawnCF=hrp.CFrame+Vector3.new(0,2,0) end end
+local function recordLivePosition() local ch=LP.Character local hrp,hum=ch and ch:FindFirstChild("HumanoidRootPart"),ch and ch:FindFirstChildOfClass("Humanoid") if hrp and hum and hum.Health>0 then lastLivePosCF=hrp.CFrame+Vector3.new(0,2.5,0) end end
+local function captureDeathSpot() local hrp=LP.Character and LP.Character:FindFirstChild("HumanoidRootPart") lastDeathCF=hrp and (hrp.CFrame+Vector3.new(0,2.5,0)) or lastLivePosCF end
+local function triggerInstantRespawn()
+	if unloaded or respawnBusy then return end respawnBusy=true captureDeathSpot()
+	local okR=pcall(function() LP:LoadCharacter() end)
+	if not okR then local ch=LP.Character local hum=ch and ch:FindFirstChildOfClass("Humanoid") if hum then pcall(function() hum.Health=0 hum:ChangeState(Enum.HumanoidStateType.Dead) end) end if ch then pcall(function() ch:BreakJoints() end) end end
+	task.delay(0.45,function() respawnBusy=false end)
+end
+local function bindCharacterDeathWatcher(char) if not char then return end local hum=char:FindFirstChildOfClass("Humanoid") or char:WaitForChild("Humanoid",5) if not hum or hum==trackedDeathHum then return end trackedDeathHum=hum hum.Died:Connect(function() captureDeathSpot() if Cfg.InstantRespawn and not unloaded then task.defer(triggerInstantRespawn) end end) end
+local function checkInstantRespawnOnDead() if unloaded or not Cfg.InstantRespawn or respawnBusy then return end local hum=LP.Character and LP.Character:FindFirstChildOfClass("Humanoid") if hum and (hum.Health<=0 or hum:GetState()==Enum.HumanoidStateType.Dead) then triggerInstantRespawn() end end
+local function findPosByKeys(keys,minSize,farMode)
+	local hrp=LP.Character and LP.Character:FindFirstChild("HumanoidRootPart") local curPos,bestCF,bestDist,scanned=hrp and hrp.Position or Vector3.zero,nil,math.huge,0
+	local refPos,farthestCF,maxD=curPos,nil,0
+	if farMode then local scf=findPosByKeys({"spawn","lobby","safezone","safe_zone"},nil,false) refPos=scf and scf.Position or curPos end
+	for _,obj in ipairs(workspace:GetDescendants()) do
+		scanned+=1 if scanned>6000 then break end
+		if not farMode and obj:IsA("SpawnLocation") then local cf=obj.CFrame+Vector3.new(0,obj.Size.Y*0.5+3,0) local d=(cf.Position-curPos).Magnitude if d<bestDist then bestDist,bestCF=d,cf end
+		elseif obj:IsA("BasePart") then
+			local n,pn=string.lower(obj.Name),obj.Parent and string.lower(obj.Parent.Name) or ""
+			local hit=false for _,k in ipairs(keys) do if n:find(k) or pn:find(k) then hit=true break end end
+			if not farMode and hit then local cf=obj.CFrame+Vector3.new(0,obj.Size.Y*0.5+3,0) local d=(cf.Position-curPos).Magnitude if d<bestDist then bestDist,bestCF=d,cf end
+			elseif farMode and obj.Anchored and obj.Size.X>=(minSize or 8) and obj.Size.Z>=(minSize or 8) and not obj:IsDescendantOf(LP.Character or workspace) and not (n:find("spawn") or n:find("lobby") or n:find("safe")) then
+				local cand=obj.CFrame+Vector3.new(0,obj.Size.Y*0.5+3.5,0) local d=(cand.Position-refPos).Magnitude if d>maxD then maxD,farthestCF=d,cand end
+			end
+		end
+	end
+	return farMode and farthestCF or (bestCF or initialSpawnCF)
+end
+local function teleportCharacterTo(cf) if not cf then return false end local ch=LP.Character local hrp,hum=ch and ch:FindFirstChild("HumanoidRootPart"),ch and ch:FindFirstChildOfClass("Humanoid") if not hrp then return false end pcall(function() if hum and hum.Sit then hum.Sit=false end hrp.Anchored,hrp.AssemblyLinearVelocity,hrp.AssemblyAngularVelocity,hrp.CFrame=false,Vector3.zero,Vector3.zero,cf end) return true end
+local esp={}
+local function wipeEspEntry(k) if esp[k] then for _,x in ipairs(esp[k]) do pcall(function() x:Destroy() end) end esp[k]=nil end end
+local function clearEsp() for k in pairs(esp) do wipeEspEntry(k) end end
+local function applyEspColors()
+	if not Cfg.Esp then return end local fC,oC,tC,bC=getEspThemeColors()
+	for char,e in pairs(esp) do if type(e)=="table" and char and char.Parent then pcall(function() if e[1] and e[1].Parent then e[1].FillColor,e[1].OutlineColor=fC,oC end if e[3] and e[3].Parent then e[3].TextColor3=tC end if e[4] and e[4].Parent then e[4].Color=oC end if e[5] and e[5].Parent then e[5].BackgroundColor3=bC end end) end end
+end
+local function stepEsp()
+	if not Cfg.Esp then clearEsp() return end local fC,oC,tC,bC=getEspThemeColors() local myA,keys=getAnchorPart(LP.Character),{}
+	for _,pl in ipairs(Players:GetPlayers()) do if pl~=LP and pl.Character and pl.Character.Parent then
+		local char,anc,hum=pl.Character,getAnchorPart(pl.Character),pl.Character:FindFirstChildOfClass("Humanoid")
+		if anc then keys[char]=true if not esp[char] then
+			local hl=ui("Highlight",{Name="EA_EspHL",Adornee=char,FillColor=fC,OutlineColor=oC,FillTransparency=0.76,OutlineTransparency=0.08,DepthMode=Enum.HighlightDepthMode.AlwaysOnTop},char)
+			local bb=ui("BillboardGui",{Name="EA_EspBB",Adornee=anc,Size=UDim2.fromOffset(122,22),StudsOffset=Vector3.new(0,2.7,0),AlwaysOnTop=true},anc)
+			local tag=ui("Frame",{Size=UDim2.fromScale(1,1),BackgroundColor3=bC,BackgroundTransparency=0.35,BorderSizePixel=0},bb) round(tag,6)
+			local st=ui("UIStroke",{Color=oC,Thickness=1.2},tag)
+			local lb=ui("TextLabel",{Size=UDim2.new(1,-6,1,0),Position=UDim2.fromOffset(3,0),BackgroundTransparency=1,Text=pl.DisplayName,TextColor3=tC,TextStrokeTransparency=0.2,Font=Enum.Font.GothamBold,TextSize=9,TextTruncate=Enum.TextTruncate.AtEnd},tag)
+			esp[char]={hl,bb,lb,st,tag}
+		elseif esp[char][1] and esp[char][1].Adornee~=char then wipeEspEntry(char) end
+		if esp[char] and esp[char][3] then local d=myA and (math.floor((anc.Position-myA.Position).Magnitude).."m") or "" local hp=(hum and hum.MaxHealth>0) and (math.floor(hum.Health).."hp") or "" local tail=(hp~="" and d~="") and (" • "..hp.." "..d) or ((hp..d)~="" and (" • "..hp..d) or "") esp[char][3].Text=pl.DisplayName..tail end
+	end end end
+	for k in pairs(esp) do if not keys[k] or not k.Parent then wipeEspEntry(k) end end applyEspColors()
+end
+local function resetPlayersEsp() clearEsp() if not Cfg.Esp then Cfg.Esp=true end stepEsp() end
+local function applyWalkSpeed() if not Cfg.WalkSpeedOn then return end local hum=LP.Character and LP.Character:FindFirstChildOfClass("Humanoid") if hum then pcall(function() hum.WalkSpeed=math.clamp(math.floor((Cfg.WalkSpeedVal or 16)+0.5),1,60) end) end end
+local function releaseStunLight()
+	if not Cfg.NoStun then return end local ch=LP.Character if not ch then return end local hum,hrp=ch:FindFirstChildOfClass("Humanoid"),ch:FindFirstChild("HumanoidRootPart")
+	pcall(function() if hum then hum.AutoRotate=true if not Cfg.Fly then hum.PlatformStand=false if Cfg.WalkSpeedOn then hum.WalkSpeed=math.clamp(math.floor((Cfg.WalkSpeedVal or 16)+0.5),1,60) end if hum.UseJumpPower and hum.JumpPower<45 then hum.JumpPower=50 end end end if hrp and not Cfg.Fly then if hrp.Anchored then hrp.Anchored=false end if hrp.AssemblyLinearVelocity.Magnitude>105 then hrp.AssemblyLinearVelocity=Vector3.zero end end end)
+end
+local function releaseStunBurst()
+	if not Cfg.NoStun then return end releaseStunLight()
+	task.delay(0.08,function() if not Cfg.NoStun then return end releaseStunLight() local ch=LP.Character if not ch then return end pcall(function() for _,o in ipairs(ch:GetDescendants()) do if o:IsA("BodyPosition") or o:IsA("LinearVelocity") or o:IsA("AlignPosition") or o:IsA("AlignOrientation") or o:IsA("BodyGyro") then if o.Name~="EA_FlyVel" and o.Name~="EA_FlyGyro" then o:Destroy() end elseif o:IsA("BodyVelocity") and o.Name~="EA_FlyVel" then o:Destroy() elseif o:IsA("BoolValue") then local n=string.lower(o.Name) if n:find("stun"
