@@ -1,404 +1,214 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
-local Lighting = game:GetService("Lighting")
-local HttpService = game:GetService("HttpService")
 local UserInputService = game:GetService("UserInputService")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Lighting = game:GetService("Lighting")
 
-local LocalPlayer = Players.LocalPlayer
-if not LocalPlayer then
-    Players:GetPropertyChangedSignal("LocalPlayer"):Wait()
-    LocalPlayer = Players.LocalPlayer
+local lp = Players.LocalPlayer
+while not lp do
+    lp = Players.LocalPlayer
+    task.wait(0.1)
 end
-local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+local pg = lp:WaitForChild("PlayerGui", 10) or lp:FindFirstChildOfClass("PlayerGui")
 
-_G.CatFix = {
-    sv = {
-        Players = Players, RunService = RunService, TweenService = TweenService,
-        Lighting = Lighting, HttpService = HttpService, UserInputService = UserInputService,
-        ReplicatedStorage = ReplicatedStorage, LocalPlayer = LocalPlayer, PlayerGui = PlayerGui
-    },
-    Author = "7 ngày chăm mèo - by TikTok : toilettowerdefensetga",
-    ConfigFile = "7ngay_cham_meo_fixlag.json",
-    Colors = {}, RefreshUI = {}, SyncUI = {},
-    ESP = { Player = {}, Monster = {}, Extra = {} },
-    LastScan = 0, LastEsp = 0, LastCat = 0
-}
-
-local G = _G.CatFix
-G.Palette = {
-    DeltaCyan = Color3.fromRGB(0, 210, 255), DeltaBlue = Color3.fromRGB(45, 115, 255),
-    DeltaPurple = Color3.fromRGB(145, 75, 255), DeltaPink = Color3.fromRGB(255, 85, 185),
-    DeltaMint = Color3.fromRGB(40, 235, 175), Platinum = Color3.fromRGB(228, 234, 245),
-    Blue = Color3.fromRGB(50, 145, 255), Red = Color3.fromRGB(255, 65, 85),
-    Green = Color3.fromRGB(65, 225, 125), Yellow = Color3.fromRGB(255, 205, 60),
-    Orange = Color3.fromRGB(255, 130, 55)
-}
-G.DefaultCfg = {
-    Lang = "VN", ThemeMode = "DeltaCyan", LowLag = true,
-    WalkSpeedEnabled = false, WalkSpeed = 32, UpgradeEvasion = false, AntiAlienWindow = false,
-    PlayerESPEnabled = false, PlayerESPColorMode = "Blue",
-    MonsterESPEnabled = false, MonsterESPColorMode = "Red",
-    BrightnessLevel = 2, FullBright = false, AutoPlayCat = false, AutoCookEat = false
-}
-
-local function copyTbl(t)
-    local r = {}
-    for k, v in pairs(t) do r[k] = type(v) == "table" and copyTbl(v) or v end
-    return r
-end
-G.Cfg = copyTbl(G.DefaultCfg)
-
-G.Text = {
-    VN = {
-        Title = "7 NGÀY CHĂM MÈO", Init = "Đang khởi tạo...", Assets = "Đang tải cấu hình...",
-        Scan = "Đang tối ưu ESP...", Ready = "Xong! Mở menu...",
-        TabPlayer = "Người chơi", TabESP = "ESP", TabLight = "Độ sáng",
-        TabSupp = "Hỗ trợ", TabColor = "Màu", TabSet = "Cài đặt",
-        SpeedOn = "Tốc độ chạy", SpeedVal = "Độ chạy", Evade = "Nâng cấp tránh quái",
-        AntiAlien = "Anti người ngoài hành tinh", LowLag = "Chế độ giảm lag",
-        PlrESP = "ESP Người chơi", PlrCol = "Màu ESP Người chơi",
-        MonESP = "ESP Quái + UFO + Đồ đổi chỗ", MonCol = "Màu ESP Quái/Vật",
-        ResetESP = "Reset ESP", Bright = "Độ sáng", FullB = "Full bright",
-        AutoCat = "Auto chơi mèo", AutoCook = "Auto nấu & ăn", Theme = "Bảng màu giao diện",
-        Respawn = "Hồi sinh", TPPlace = "Tên người chơi...", TPBtn = "Dịch chuyển",
-        Save = "Lưu cấu hình", Del = "Xoá cấu hình", Destroy = "Xoá menu",
-        Lang = "Ngôn ngữ (VN / EN)", OnMsg = " đã bật√", Saved = "Đã lưu cấu hình√",
-        Deleted = "Đã xoá cấu hình√", NoPlr = "Không tìm thấy người chơi"
-    },
-    EN = {
-        Title = "7 DAYS TO CAT-SIT", Init = "Initializing...", Assets = "Loading config...",
-        Scan = "Optimizing ESP...", Ready = "Ready! Opening...",
-        TabPlayer = "Player", TabESP = "ESP", TabLight = "Lighting",
-        TabSupp = "Support", TabColor = "Color", TabSet = "Settings",
-        SpeedOn = "WalkSpeed", SpeedVal = "Speed", Evade = "Upgrade Evasion",
-        AntiAlien = "Anti-Alien", LowLag = "Low Lag Mode",
-        PlrESP = "Player ESP", PlrCol = "Player ESP Color",
-        MonESP = "Monster + UFO + Moved ESP", MonCol = "ESP Color",
-        ResetESP = "Reset ESP", Bright = "Brightness", FullB = "Full bright",
-        AutoCat = "Auto Play Cat", AutoCook = "Auto Cook & Eat", Theme = "Theme Palette",
-        Respawn = "Respawn", TPPlace = "Player name...", TPBtn = "Teleport",
-        Save = "Save Config", Del = "Delete Config", Destroy = "Destroy Menu",
-        Lang = "Language (VN / EN)", OnMsg = " enabled√", Saved = "Config saved√",
-        Deleted = "Config deleted√", NoPlr = "Player not found"
-    }
-}
-
-function G.tr(k)
-    local d = G.Text[G.Cfg.Lang] or G.Text.VN
-    return d[k] or G.Text.VN[k] or k
-end
-function G.col(mode, off)
-    if mode == "Rainbow" then return Color3.fromHSV((os.clock() * 0.18 + (off or 0)) % 1, 0.85, 1) end
-    return G.Palette[mode] or G.Palette.DeltaCyan
-end
-function G.regCol(inst, prop, fn, off)
-    table.insert(G.Colors, { inst = inst, prop = prop, fn = fn, off = off or 0 })
-end
-function G.notify(msg)
-    if not G.Notif then return end
-    local f = Instance.new("Frame", G.Notif)
-    f.Size = UDim2.new(1, 0, 0, 30); f.BackgroundColor3 = Color3.fromRGB(16, 20, 31); f.BackgroundTransparency = 0.1; f.BorderSizePixel = 0
-    Instance.new("UICorner", f).CornerRadius = UDim.new(0, 7)
-    local st = Instance.new("UIStroke", f); st.Thickness = 1.2; G.regCol(st, "Color", function() return G.Cfg.ThemeMode end, 0)
-    local l = Instance.new("TextLabel", f); l.Size = UDim2.new(1, -12, 1, 0); l.Position = UDim2.new(0, 6, 0, 0)
-    l.BackgroundTransparency = 1; l.Text = msg; l.TextColor3 = Color3.fromRGB(242, 248, 255); l.Font = Enum.Font.GothamBold; l.TextSize = 11; l.TextXAlignment = Enum.TextXAlignment.Left
-    task.delay(2, function() if f and f.Parent then pcall(function() f:Destroy() end) end end)
-end
-function G.notifyKey(k) G.notify(tostring(G.tr(k)) .. G.tr("OnMsg")) end
-
-pcall(function()
-    if type(isfile) == "function" and type(readfile) == "function" and isfile(G.ConfigFile) then
-        local dec = HttpService:JSONDecode(readfile(G.ConfigFile))
-        if type(dec) == "table" then
-            for k, v in pairs(G.DefaultCfg) do if dec[k] ~= nil then G.Cfg[k] = dec[k] end end
-        end
-    end
-end)
-
-local old = PlayerGui:FindFirstChild("CatSitHubGui")
+local old = pg and pg:FindFirstChild("CatSitHubGui")
 if old then pcall(function() old:Destroy() end) end
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "CatSitHubGui"; gui.ResetOnSpawn = false
-gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling; gui.DisplayOrder = 999
-gui.Parent = PlayerGui
+gui.Name = "CatSitHubGui"
+gui.ResetOnSpawn = false
+gui.DisplayOrder = 999999
+gui.Parent = pg
 
-local notif = Instance.new("Frame", gui)
-notif.Size = UDim2.new(0, 230, 1, -16); notif.Position = UDim2.new(1, -240, 0, 8); notif.BackgroundTransparency = 1
-local nl = Instance.new("UIListLayout", notif); nl.Padding = UDim.new(0, 5); nl.HorizontalAlignment = Enum.HorizontalAlignment.Right; nl.SortOrder = Enum.SortOrder.LayoutOrder
-G.Notif = notif
+local menu = Instance.new("Frame")
+menu.Size = UDim2.new(0, 420, 0, 260)
+menu.Position = UDim2.new(0.5, -210, 0.5, -130)
+menu.BackgroundColor3 = Color3.fromRGB(15, 19, 30)
+menu.BorderSizePixel = 0
+menu.Active = true
+menu.Parent = gui
+Instance.new("UICorner", menu).CornerRadius = UDim.new(0, 10)
+
+local st = Instance.new("UIStroke", menu)
+st.Color = Color3.fromRGB(0, 210, 255)
+st.Thickness = 1.6
+
+local top = Instance.new("Frame", menu)
+top.Size = UDim2.new(1, 0, 0, 32)
+top.BackgroundColor3 = Color3.fromRGB(22, 27, 42)
+top.BorderSizePixel = 0
+Instance.new("UICorner", top).CornerRadius = UDim.new(0, 10)
+
+local title = Instance.new("TextLabel", top)
+title.Size = UDim2.new(1, -70, 1, 0)
+title.Position = UDim2.new(0, 10, 0, 0)
+title.BackgroundTransparency = 1
+title.Text = "7 NGÀY CHĂM MÈO - FIX MỞ MENU"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 11
+title.TextXAlignment = Enum.TextXAlignment.Left
 
 local circle = Instance.new("TextButton", gui)
-circle.Size = UDim2.new(0, 42, 0, 42); circle.Position = UDim2.new(0, 14, 0.5, -21)
-circle.BackgroundColor3 = Color3.fromRGB(16, 20, 32); circle.Text = "CAT"; circle.TextColor3 = Color3.fromRGB(245, 248, 255)
-circle.Font = Enum.Font.GothamBlack; circle.TextSize = 11; circle.Visible = false; circle.ZIndex = 20
+circle.Size = UDim2.new(0, 44, 0, 44)
+circle.Position = UDim2.new(0, 16, 0.5, -22)
+circle.BackgroundColor3 = Color3.fromRGB(15, 19, 30)
+circle.Text = "CAT"
+circle.TextColor3 = Color3.fromRGB(0, 210, 255)
+circle.Font = Enum.Font.GothamBlack
+circle.TextSize = 11
+circle.Visible = false
 Instance.new("UICorner", circle).CornerRadius = UDim.new(1, 0)
-local cSt = Instance.new("UIStroke", circle); cSt.Thickness = 2; G.regCol(cSt, "Color", function() return G.Cfg.ThemeMode end, 0)
 
-local loadF = Instance.new("Frame", gui)
-loadF.Size = UDim2.new(0, 310, 0, 148); loadF.Position = UDim2.new(0.5, -155, 0.5, -74)
-loadF.BackgroundColor3 = Color3.fromRGB(13, 16, 25); loadF.BorderSizePixel = 0
-Instance.new("UICorner", loadF).CornerRadius = UDim.new(0, 11)
-local lSt = Instance.new("UIStroke", loadF); lSt.Thickness = 1.5; G.regCol(lSt, "Color", function() return G.Cfg.ThemeMode end, 0)
+local minBtn = Instance.new("TextButton", top)
+minBtn.Size = UDim2.new(0, 24, 0, 22)
+minBtn.Position = UDim2.new(1, -54, 0.5, -11)
+minBtn.BackgroundColor3 = Color3.fromRGB(35, 43, 66)
+minBtn.Text = "-"
+minBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+minBtn.Font = Enum.Font.GothamBold
+minBtn.TextSize = 14
+Instance.new("UICorner", minBtn).CornerRadius = UDim.new(0, 6)
 
-local loadT = Instance.new("TextLabel", loadF); loadT.Size = UDim2.new(1, -20, 0, 22); loadT.Position = UDim2.new(0, 10, 0, 10); loadT.BackgroundTransparency = 1; loadT.Text = G.tr("Title"); loadT.TextColor3 = Color3.fromRGB(245, 248, 255); loadT.Font = Enum.Font.GothamBlack; loadT.TextSize = 14
-local loadA = Instance.new("TextLabel", loadF); loadA.Size = UDim2.new(1, -20, 0, 16); loadA.Position = UDim2.new(0, 10, 0, 32); loadA.BackgroundTransparency = 1; loadA.Text = G.Author; loadA.Font = Enum.Font.GothamBold; loadA.TextSize = 9; G.regCol(loadA, "TextColor3", function() return G.Cfg.ThemeMode end, 0.15)
-local loadS = Instance.new("TextLabel", loadF); loadS.Size = UDim2.new(1, -20, 0, 18); loadS.Position = UDim2.new(0, 10, 0, 62); loadS.BackgroundTransparency = 1; loadS.Text = G.tr("Init"); loadS.TextColor3 = Color3.fromRGB(185, 195, 215); loadS.Font = Enum.Font.Gotham; loadS.TextSize = 11
+local xBtn = Instance.new("TextButton", top)
+xBtn.Size = UDim2.new(0, 24, 0, 22)
+xBtn.Position = UDim2.new(1, -26, 0.5, -11)
+xBtn.BackgroundColor3 = Color3.fromRGB(220, 52, 74)
+xBtn.Text = "X"
+xBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+xBtn.Font = Enum.Font.GothamBold
+xBtn.TextSize = 11
+Instance.new("UICorner", xBtn).CornerRadius = UDim.new(0, 6)
 
-local barBg = Instance.new("Frame", loadF); barBg.Size = UDim2.new(1, -28, 0, 10); barBg.Position = UDim2.new(0, 14, 0, 88); barBg.BackgroundColor3 = Color3.fromRGB(26, 32, 46); barBg.BorderSizePixel = 0; Instance.new("UICorner", barBg).CornerRadius = UDim.new(1, 0)
-local barFill = Instance.new("Frame", barBg); barFill.Size = UDim2.new(0, 0, 1, 0); barFill.BorderSizePixel = 0; Instance.new("UICorner", barFill).CornerRadius = UDim.new(1, 0); G.regCol(barFill, "BackgroundColor3", function() return G.Cfg.ThemeMode end, 0.25)
-local pctL = Instance.new("TextLabel", loadF); pctL.Size = UDim2.new(1, -20, 0, 18); pctL.Position = UDim2.new(0, 10, 0, 108); pctL.BackgroundTransparency = 1; pctL.Text = "0%"; pctL.TextColor3 = Color3.fromRGB(220, 228, 245); pctL.Font = Enum.Font.GothamBold; pctL.TextSize = 11
-
-local menu = Instance.new("Frame", gui)
-menu.Size = UDim2.new(0, 430, 0, 270); menu.Position = UDim2.new(0.5, -215, 0.5, -135)
-menu.BackgroundColor3 = Color3.fromRGB(13, 16, 25); menu.BorderSizePixel = 0; menu.Visible = false
-Instance.new("UICorner", menu).CornerRadius = UDim.new(0, 10)
-local mSt = Instance.new("UIStroke", menu); mSt.Thickness = 1.5; G.regCol(mSt, "Color", function() return G.Cfg.ThemeMode end, 0)
-
-local function setOpen(v) menu.Visible = v end
-
-do
-    local drag, moved, ds, sp = false, false, nil, nil
-    circle.InputBegan:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then drag = true; moved = false; ds = i.Position; sp = circle.Position end end)
-    UserInputService.InputChanged:Connect(function(i) if drag and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then local d = i.Position - ds; if d.Magnitude > 5 then moved = true end; circle.Position = UDim2.new(sp.X.Scale, sp.X.Offset + d.X, sp.Y.Scale, sp.Y.Offset + d.Y) end end)
-    UserInputService.InputEnded:Connect(function(i) if drag and (i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch) then drag = false; if not moved then setOpen(not menu.Visible) end end end)
-end
-
-local top = Instance.new("Frame", menu); top.Size = UDim2.new(1, 0, 0, 32); top.BackgroundColor3 = Color3.fromRGB(19, 23, 36); top.BorderSizePixel = 0; Instance.new("UICorner", top).CornerRadius = UDim.new(0, 10)
-local tLbl = Instance.new("TextLabel", top); tLbl.Size = UDim2.new(0.36, -8, 1, 0); tLbl.Position = UDim2.new(0, 10, 0, 0); tLbl.BackgroundTransparency = 1; tLbl.Text = G.tr("Title"); tLbl.TextColor3 = Color3.fromRGB(248, 250, 255); tLbl.Font = Enum.Font.GothamBlack; tLbl.TextSize = 12; tLbl.TextXAlignment = Enum.TextXAlignment.Left
-local aLbl = Instance.new("TextLabel", top); aLbl.Size = UDim2.new(0.46, -8, 1, 0); aLbl.Position = UDim2.new(0.36, 0, 0, 0); aLbl.BackgroundTransparency = 1; aLbl.Text = G.Author; aLbl.Font = Enum.Font.GothamBold; aLbl.TextSize = 9; aLbl.TextXAlignment = Enum.TextXAlignment.Right; G.regCol(aLbl, "TextColor3", function() return G.Cfg.ThemeMode end, 0.2)
-
-local minB = Instance.new("TextButton", top); minB.Size = UDim2.new(0, 22, 0, 22); minB.Position = UDim2.new(1, -52, 0.5, -11); minB.BackgroundColor3 = Color3.fromRGB(30, 37, 56); minB.Text = "-"; minB.TextColor3 = Color3.fromRGB(245, 248, 255); minB.Font = Enum.Font.GothamBlack; minB.TextSize = 14; Instance.new("UICorner", minB).CornerRadius = UDim.new(0, 6); minB.MouseButton1Click:Connect(function() setOpen(false) end)
-local clsB = Instance.new("TextButton", top); clsB.Size = UDim2.new(0, 22, 0, 22); clsB.Position = UDim2.new(1, -26, 0.5, -11); clsB.BackgroundColor3 = Color3.fromRGB(220, 52, 74); clsB.Text = "X"; clsB.TextColor3 = Color3.fromRGB(255, 255, 255); clsB.Font = Enum.Font.GothamBlack; clsB.TextSize = 11; Instance.new("UICorner", clsB).CornerRadius = UDim.new(0, 6); clsB.MouseButton1Click:Connect(function() setOpen(false) end)
-
-do
-    local drag, ds, sp = false, nil, nil
-    top.InputBegan:Connect(function(i) if (i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch) and i.Position.X < minB.AbsolutePosition.X then drag = true; ds = i.Position; sp = menu.Position end end)
-    UserInputService.InputChanged:Connect(function(i) if drag and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then local d = i.Position - ds; menu.Position = UDim2.new(sp.X.Scale, sp.X.Offset + d.X, sp.Y.Scale, sp.Y.Offset + d.Y) end end)
-    UserInputService.InputEnded:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then drag = false end end)
-end
-
-local side = Instance.new("Frame", menu); side.Size = UDim2.new(0, 106, 1, -44); side.Position = UDim2.new(0, 8, 0, 38); side.BackgroundColor3 = Color3.fromRGB(17, 21, 33); side.BorderSizePixel = 0; Instance.new("UICorner", side).CornerRadius = UDim.new(0, 8)
-local sl = Instance.new("UIListLayout", side); sl.Padding = UDim.new(0, 4); local spd = Instance.new("UIPadding", side); spd.PaddingTop = UDim.new(0, 6); spd.PaddingLeft = UDim.new(0, 6); spd.PaddingRight = UDim.new(0, 6)
-
-local content = Instance.new("Frame", menu); content.Size = UDim2.new(1, -126, 1, -44); content.Position = UDim2.new(0, 120, 0, 38); content.BackgroundColor3 = Color3.fromRGB(17, 21, 33); content.BorderSizePixel = 0; Instance.new("UICorner", content).CornerRadius = UDim.new(0, 8)
-
-G.UI = { gui = gui, loadF = loadF, loadT = loadT, loadS = loadS, barFill = barFill, pctL = pctL, circle = circle, tLbl = tLbl, side = side, content = content, pages = {}, btns = {}, setOpen = setOpen }
-
-local G = _G.CatFix
-local sv = G.sv
-local ui = G.UI
-local COLORS = { "DeltaCyan", "DeltaBlue", "DeltaPurple", "DeltaPink", "DeltaMint", "Platinum", "Rainbow", "Blue", "Red", "Green", "Yellow", "Orange" }
-
-local function makePage(name)
-    local p = Instance.new("ScrollingFrame", ui.content); p.Size = UDim2.new(1, 0, 1, 0); p.BackgroundTransparency = 1; p.ScrollBarThickness = 3; p.CanvasSize = UDim2.new(0, 0, 0, 0); p.AutomaticCanvasSize = Enum.AutomaticSize.Y; p.Visible = false
-    local l = Instance.new("UIListLayout", p); l.Padding = UDim.new(0, 6); l.SortOrder = Enum.SortOrder.LayoutOrder
-    local pad = Instance.new("UIPadding", p); pad.PaddingTop = UDim.new(0, 7); pad.PaddingLeft = UDim.new(0, 7); pad.PaddingRight = UDim.new(0, 7); pad.PaddingBottom = UDim.new(0, 8)
-    ui.pages[name] = p; return p
-end
-
-function G.pickTab(name)
-    for k, p in pairs(ui.pages) do p.Visible = (k == name) end
-    for k, b in pairs(ui.btns) do b.BackgroundColor3 = (k == name) and Color3.fromRGB(38, 48, 74) or Color3.fromRGB(24, 29, 44); b.TextColor3 = (k == name) and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(205, 214, 232) end
-end
-
-local function addTab(name, key, order)
-    local b = Instance.new("TextButton", ui.side); b.Size = UDim2.new(1, 0, 0, 26); b.LayoutOrder = order; b.BackgroundColor3 = Color3.fromRGB(24, 29, 44); b.Text = G.tr(key); b.TextColor3 = Color3.fromRGB(205, 214, 232); b.Font = Enum.Font.GothamBold; b.TextSize = 11; Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
-    b.MouseButton1Click:Connect(function() G.pickTab(name) end); ui.btns[name] = b; table.insert(G.RefreshUI, function() b.Text = G.tr(key) end)
-end
-
-local function addToggle(par, key, ord, getV, setV)
-    local f = Instance.new("Frame", par); f.Size = UDim2.new(1, 0, 0, 29); f.LayoutOrder = ord; f.BackgroundColor3 = Color3.fromRGB(25, 31, 47); Instance.new("UICorner", f).CornerRadius = UDim.new(0, 7)
-    local l = Instance.new("TextLabel", f); l.Size = UDim2.new(1, -52, 1, 0); l.Position = UDim2.new(0, 9, 0, 0); l.BackgroundTransparency = 1; l.Text = G.tr(key); l.TextColor3 = Color3.fromRGB(240, 245, 255); l.Font = Enum.Font.GothamSemibold; l.TextSize = 11; l.TextXAlignment = Enum.TextXAlignment.Left
-    local pill = Instance.new("TextButton", f); pill.Size = UDim2.new(0, 36, 0, 19); pill.Position = UDim2.new(1, -44, 0.5, -9); pill.Text = ""; Instance.new("UICorner", pill).CornerRadius = UDim.new(1, 0)
-    local knob = Instance.new("Frame", pill); knob.Size = UDim2.new(0, 13, 0, 13); knob.BackgroundColor3 = Color3.fromRGB(255, 255, 255); Instance.new("UICorner", knob).CornerRadius = UDim.new(1, 0)
-    local function sync() local on = getV(); knob.Position = on and UDim2.new(1, -16, 0.5, -6) or UDim2.new(0, 3, 0.5, -6); pill.BackgroundColor3 = on and G.col(G.Cfg.ThemeMode, ord * 0.05) or Color3.fromRGB(54, 62, 84) end
-    pill.MouseButton1Click:Connect(function() local nv = not getV(); setV(nv); sync(); if nv then G.notifyKey(key) end end)
-    table.insert(G.RefreshUI, function() l.Text = G.tr(key) end); table.insert(G.SyncUI, sync)
-end
-
-local function addSlider(par, key, ord, mn, mx, step, getV, setV)
-    local f = Instance.new("Frame", par); f.Size = UDim2.new(1, 0, 0, 40); f.LayoutOrder = ord; f.BackgroundColor3 = Color3.fromRGB(25, 31, 47); Instance.new("UICorner", f).CornerRadius = UDim.new(0, 7)
-    local l = Instance.new("TextLabel", f); l.Size = UDim2.new(1, -18, 0, 16); l.Position = UDim2.new(0, 9, 0, 4); l.BackgroundTransparency = 1; l.TextColor3 = Color3.fromRGB(240, 245, 255); l.Font = Enum.Font.GothamSemibold; l.TextSize = 11; l.TextXAlignment = Enum.TextXAlignment.Left
-    local trk = Instance.new("TextButton", f); trk.Size = UDim2.new(1, -18, 0, 7); trk.Position = UDim2.new(0, 9, 0, 24); trk.BackgroundColor3 = Color3.fromRGB(45, 53, 74); trk.Text = ""; Instance.new("UICorner", trk).CornerRadius = UDim.new(1, 0)
-    local fl = Instance.new("Frame", trk); fl.Size = UDim2.new(0, 0, 1, 0); fl.BorderSizePixel = 0; Instance.new("UICorner", fl).CornerRadius = UDim.new(1, 0); G.regCol(fl, "BackgroundColor3", function() return G.Cfg.ThemeMode end, ord * 0.05)
-    local function sync() local v = math.clamp(tonumber(getV()) or mn, mn, mx); l.Text = string.format("%s: %s", G.tr(key), tostring(v)); fl.Size = UDim2.new(math.clamp((v - mn) / math.max(1e-6, mx - mn), 0, 1), 0, 1, 0) end
-    local drag = false
-    local function at(x) local rel = math.clamp((x - trk.AbsolutePosition.X) / math.max(1, trk.AbsoluteSize.X), 0, 1); setV(math.clamp(math.floor(((mn + rel * (mx - mn)) / step) + 0.5) * step, mn, mx)); sync() end
-    trk.InputBegan:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then drag = true; at(i.Position.X) end end)
-    sv.UserInputService.InputChanged:Connect(function(i) if drag and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then at(i.Position.X) end end)
-    sv.UserInputService.InputEnded:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then drag = false end end)
-    table.insert(G.RefreshUI, sync); table.insert(G.SyncUI, sync)
-end
-
-local function addBtn(par, key, ord, cb)
-    local b = Instance.new("TextButton", par); b.Size = UDim2.new(1, 0, 0, 28); b.LayoutOrder = ord; b.BackgroundColor3 = Color3.fromRGB(30, 37, 56); b.Text = G.tr(key); b.TextColor3 = Color3.fromRGB(242, 248, 255); b.Font = Enum.Font.GothamBold; b.TextSize = 11; Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7); b.MouseButton1Click:Connect(cb); table.insert(G.RefreshUI, function() b.Text = G.tr(key) end)
-end
-
-local function addCols(par, key, ord, getM, setM)
-    local box = Instance.new("Frame", par); box.Size = UDim2.new(1, 0, 0, 68); box.LayoutOrder = ord; box.BackgroundColor3 = Color3.fromRGB(25, 31, 47); Instance.new("UICorner", box).CornerRadius = UDim.new(0, 7)
-    local l = Instance.new("TextLabel", box); l.Size = UDim2.new(1, -16, 0, 16); l.Position = UDim2.new(0, 8, 0, 4); l.BackgroundTransparency = 1; l.Font = Enum.Font.GothamBold; l.TextSize = 10; l.TextColor3 = Color3.fromRGB(240, 245, 255); l.TextXAlignment = Enum.TextXAlignment.Left
-    local g = Instance.new("Frame", box); g.Size = UDim2.new(1, -16, 0, 40); g.Position = UDim2.new(0, 8, 0, 22); g.BackgroundTransparency = 1
-    local gl = Instance.new("UIGridLayout", g); gl.CellSize = UDim2.new(0, 18, 0, 16); gl.CellPadding = UDim2.new(0, 5, 0, 5)
-    for idx, m in ipairs(COLORS) do
-        local sw = Instance.new("TextButton", g); sw.Text = ""; sw.BorderSizePixel = 0; Instance.new("UICorner", sw).CornerRadius = UDim.new(0, 4)
-        if m == "Rainbow" then G.regCol(sw, "BackgroundColor3", function() return "Rainbow" end, idx * 0.08) else sw.BackgroundColor3 = G.col(m, 0) end
-        sw.MouseButton1Click:Connect(function() setM(m); l.Text = string.format("%s: %s", G.tr(key), m); G.notify(string.format("%s (%s)%s", G.tr(key), m, G.tr("OnMsg"))) end)
-    end
-    local function sync() l.Text = string.format("%s: %s", G.tr(key), getM()) end
-    table.insert(G.RefreshUI, sync); table.insert(G.SyncUI, sync)
-end
-
-for i, t in ipairs({ {"Player","TabPlayer"},{"ESP","TabESP"},{"Light","TabLight"},{"Supp","TabSupp"},{"Color","TabColor"},{"Set","TabSet"} }) do addTab(t[1], t[2], i) end
-local pPlr, pEsp, pLgt, pSup, pCol, pSet = makePage("Player"), makePage("ESP"), makePage("Light"), makePage("Supp"), makePage("Color"), makePage("Set")
-
-addToggle(pPlr, "SpeedOn", 1, function() return G.Cfg.WalkSpeedEnabled end, function(v) G.Cfg.WalkSpeedEnabled = v end)
-addSlider(pPlr, "SpeedVal", 2, 1, 100, 1, function() return G.Cfg.WalkSpeed end, function(v) G.Cfg.WalkSpeed = v end)
-addToggle(pPlr, "Evade", 3, function() return G.Cfg.UpgradeEvasion end, function(v) G.Cfg.UpgradeEvasion = v end)
-addToggle(pPlr, "AntiAlien", 4, function() return G.Cfg.AntiAlienWindow end, function(v) G.Cfg.AntiAlienWindow = v end)
-addToggle(pPlr, "LowLag", 5, function() return G.Cfg.LowLag end, function(v) G.Cfg.LowLag = v end)
-
-local function wipeGroup(tbl) for k, e in pairs(tbl) do if type(e)=="table" then if e.H then pcall(function() e.H:Destroy() end) end; if e.T then pcall(function() e.T:Destroy() end) end end; tbl[k]=nil end end
-G.ClearAllESP = function() wipeGroup(G.ESP.Player); wipeGroup(G.ESP.Monster); wipeGroup(G.ESP.Extra) end
-
-addToggle(pEsp, "PlrESP", 1, function() return G.Cfg.PlayerESPEnabled end, function(v) G.Cfg.PlayerESPEnabled = v; if not v then wipeGroup(G.ESP.Player) end end)
-addCols(pEsp, "PlrCol", 2, function() return G.Cfg.PlayerESPColorMode end, function(m) G.Cfg.PlayerESPColorMode = m end)
-addToggle(pEsp, "MonESP", 3, function() return G.Cfg.MonsterESPEnabled end, function(v) G.Cfg.MonsterESPEnabled = v; if not v then wipeGroup(G.ESP.Monster); wipeGroup(G.ESP.Extra) end end)
-addCols(pEsp, "MonCol", 4, function() return G.Cfg.MonsterESPColorMode end, function(m) G.Cfg.MonsterESPColorMode = m end)
-addBtn(pEsp, "ResetESP", 5, function() G.ClearAllESP(); G.notifyKey("ResetESP") end)
-
-local oB, oS, oA, oOA = sv.Lighting.Brightness, sv.Lighting.GlobalShadows, sv.Lighting.Ambient, sv.Lighting.OutdoorAmbient
-G.ApplyLight = function()
-    if G.Cfg.FullBright then sv.Lighting.Brightness = 4.5; sv.Lighting.GlobalShadows = false; sv.Lighting.Ambient = Color3.fromRGB(215,215,215); sv.Lighting.OutdoorAmbient = Color3.fromRGB(215,215,215)
-    else sv.Lighting.GlobalShadows = oS; sv.Lighting.Ambient = oA; sv.Lighting.OutdoorAmbient = oOA; sv.Lighting.Brightness = math.clamp(tonumber(G.Cfg.BrightnessLevel) or 2, 1, 5) * 1.1 end
-end
-addSlider(pLgt, "Bright", 1, 1, 5, 1, function() return G.Cfg.BrightnessLevel end, function(v) G.Cfg.BrightnessLevel = v; G.ApplyLight() end)
-addToggle(pLgt, "FullB", 2, function() return G.Cfg.FullBright end, function(v) G.Cfg.FullBright = v; G.ApplyLight() end)
-
-addToggle(pSup, "AutoCat", 1, function() return G.Cfg.AutoPlayCat end, function(v) G.Cfg.AutoPlayCat = v end)
-addToggle(pSup, "AutoCook", 2, function() return G.Cfg.AutoCookEat end, function(v) G.Cfg.AutoCookEat = v end)
-addCols(pCol, "Theme", 1, function() return G.Cfg.ThemeMode end, function(m) G.Cfg.ThemeMode = m end)
-
-addBtn(pSet, "Respawn", 1, function() local h = sv.LocalPlayer.Character and sv.LocalPlayer.Character:FindFirstChildOfClass("Humanoid"); if h then h.Health = 0 end; G.notifyKey("Respawn") end)
-local tpBox = Instance.new("Frame", pSet); tpBox.Size = UDim2.new(1, 0, 0, 56); tpBox.LayoutOrder = 2; tpBox.BackgroundColor3 = Color3.fromRGB(25, 31, 47); Instance.new("UICorner", tpBox).CornerRadius = UDim.new(0, 6)
-local tpIn = Instance.new("TextBox", tpBox); tpIn.Size = UDim2.new(1, -14, 0, 22); tpIn.Position = UDim2.new(0, 7, 0, 6); tpIn.BackgroundColor3 = Color3.fromRGB(16, 20, 31); tpIn.Text = ""; tpIn.TextColor3 = Color3.fromRGB(240,246,255); tpIn.Font = Enum.Font.Gotham; tpIn.TextSize = 10; Instance.new("UICorner", tpIn).CornerRadius = UDim.new(0, 5)
-local tpB = Instance.new("TextButton", tpBox); tpB.Size = UDim2.new(1, -14, 0, 20); tpB.Position = UDim2.new(0, 7, 0, 31); tpB.BackgroundColor3 = Color3.fromRGB(34, 43, 66); tpB.TextColor3 = Color3.fromRGB(245,248,255); tpB.Font = Enum.Font.GothamBold; tpB.TextSize = 10; Instance.new("UICorner", tpB).CornerRadius = UDim.new(0, 5)
-table.insert(G.RefreshUI, function() tpIn.PlaceholderText = G.tr("TPPlace"); tpB.Text = G.tr("TPBtn") end)
-tpB.MouseButton1Click:Connect(function()
-    local q = string.lower((tpIn.Text or ""):gsub("^%s+", ""):gsub("%s+$", "")); local tgt
-    if q ~= "" then for _, p in ipairs(sv.Players:GetPlayers()) do if p ~= sv.LocalPlayer and (string.find(string.lower(p.Name), q, 1, true) or string.find(string.lower(p.DisplayName), q, 1, true)) then tgt = p; break end end end
-    local r1 = sv.LocalPlayer.Character and sv.LocalPlayer.Character:FindFirstChild("HumanoidRootPart"); local r2 = tgt and tgt.Character and tgt.Character:FindFirstChild("HumanoidRootPart")
-    if r1 and r2 then r1.CFrame = r2.CFrame * CFrame.new(0,0,3); G.notifyKey("TPBtn") else G.notify(G.tr("NoPlr")) end
+minBtn.MouseButton1Click:Connect(function()
+    menu.Visible = false
+    circle.Visible = true
 end)
-addBtn(pSet, "Save", 3, function() pcall(function() if type(writefile)=="function" then writefile(G.ConfigFile, sv.HttpService:JSONEncode(G.Cfg)) end end); G.notify(G.tr("Saved")) end)
-addBtn(pSet, "Del", 4, function() pcall(function() if type(isfile)=="function" and type(delfile)=="function" and isfile(G.ConfigFile) then delfile(G.ConfigFile) end end); local l = G.Cfg.Lang; G.Cfg = copyTbl(G.DefaultCfg); G.Cfg.Lang = l; G.ApplyLight(); for _, f in ipairs(G.SyncUI) do pcall(f) end; for _, f in ipairs(G.RefreshUI) do pcall(f) end; G.notify(G.tr("Deleted")) end)
-addBtn(pSet, "Destroy", 5, function() G.Cfg.FullBright = false; G.Cfg.PlayerESPEnabled = false; G.Cfg.MonsterESPEnabled = false; G.Cfg.AutoPlayCat = false; G.ClearAllESP(); sv.Lighting.Brightness, sv.Lighting.GlobalShadows, sv.Lighting.Ambient, sv.Lighting.OutdoorAmbient = oB, oS, oA, oOA; if ui.gui then ui.gui:Destroy() end end)
+xBtn.MouseButton1Click:Connect(function()
+    menu.Visible = false
+    circle.Visible = true
+end)
+circle.MouseButton1Click:Connect(function()
+    menu.Visible = true
+    circle.Visible = false
+end)
 
-local langR = Instance.new("Frame", pSet); langR.Size = UDim2.new(1, 0, 0, 28); langR.LayoutOrder = 999; langR.BackgroundColor3 = Color3.fromRGB(25, 31, 47); Instance.new("UICorner", langR).CornerRadius = UDim.new(0, 6)
-local langL = Instance.new("TextLabel", langR); langL.Size = UDim2.new(1, -80, 1, 0); langL.Position = UDim2.new(0, 8, 0, 0); langL.BackgroundTransparency = 1; langL.TextColor3 = Color3.fromRGB(238,243,252); langL.Font = Enum.Font.GothamSemibold; langL.TextSize = 11; langL.TextXAlignment = Enum.TextXAlignment.Left
-local langB = Instance.new("TextButton", langR); langB.Size = UDim2.new(0, 64, 0, 18); langB.Position = UDim2.new(1, -72, 0.5, -9); langB.TextColor3 = Color3.fromRGB(255,255,255); langB.Font = Enum.Font.GothamBlack; langB.TextSize = 10; Instance.new("UICorner", langB).CornerRadius = UDim.new(0, 5); G.regCol(langB, "BackgroundColor3", function() return G.Cfg.ThemeMode end, 0.5)
-langB.MouseButton1Click:Connect(function() G.Cfg.Lang = (G.Cfg.Lang == "VN") and "EN" or "VN"; ui.loadT.Text = G.tr("Title"); ui.tLbl.Text = G.tr("Title"); for _, f in ipairs(G.RefreshUI) do pcall(f) end; G.notify(langB.Text .. G.tr("OnMsg")) end)
-table.insert(G.RefreshUI, function() langL.Text = G.tr("Lang"); langB.Text = G.Cfg.Lang end)
+_G.CatMenu = { gui = gui, menu = menu, lp = lp, Players = Players, RunService = RunService, Lighting = Lighting }
 
-local MON_KW = { "visitor","looker","window","tall","peek","granny","toilet","hide","intruder","catzilla","godzilla","void","human cat","ghost cat","anomaly","monster","quai","quái","entity","creep","stalker","watcher","mimic","fake door","fakedoor","fake_door","door mimic","cua gia","cửa giả","decoy","shadow","dark","black","shade","demon","bong den","bóng đen","woman","lady","runner","chase","ba chay","bà chạy" }
-local UFO_KW = { "ufo","saucer","alien","spaceship","ship","beam","probe","dia bay","đĩa bay" }
-local EXC_KW = { "whiskers","cat","meo","mèo","pet","shop","dummy","rig","glass","kinh","kính","frame","khung","wall","tuong","tường","floor","san nha","sàn nhà","roof","mai","mái","curtain","rem","rèm","mailbox","thu","thư","fridge","tu lanh","tủ lạnh","stove","bep","bếp","bath","bon tam","bồn tắm","tree","rock","car" }
+local M = _G.CatMenu
+if not M or not M.menu then return end
 
-local function hasKw(s, arr)
-    if not s or s == "" then return false end
-    local low = string.lower(s)
-    for _, k in ipairs(arr) do if string.find(low, k, 1, true) then return true end end
-    return false
+local body = Instance.new("ScrollingFrame", M.menu)
+body.Size = UDim2.new(1, -16, 1, -42)
+body.Position = UDim2.new(0, 8, 0, 36)
+body.BackgroundTransparency = 1
+body.ScrollBarThickness = 3
+body.CanvasSize = UDim2.new(0, 0, 0, 0)
+body.AutomaticCanvasSize = Enum.AutomaticSize.Y
+
+local lay = Instance.new("UIListLayout", body)
+lay.Padding = UDim.new(0, 6)
+
+local state = { speed = false, esp = false, cat = false, fullbright = false }
+
+local function makeToggle(txt, key, cb)
+    local b = Instance.new("TextButton", body)
+    b.Size = UDim2.new(1, 0, 0, 32)
+    b.BackgroundColor3 = Color3.fromRGB(26, 32, 48)
+    b.Text = txt .. ": TẮT"
+    b.TextColor3 = Color3.fromRGB(235, 242, 255)
+    b.Font = Enum.Font.GothamBold
+    b.TextSize = 11
+    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
+    b.MouseButton1Click:Connect(function()
+        state[key] = not state[key]
+        b.Text = txt .. (state[key] and ": BẬT" or ": TẮT")
+        b.BackgroundColor3 = state[key] and Color3.fromRGB(0, 130, 175) or Color3.fromRGB(26, 32, 48)
+        if cb then cb(state[key]) end
+    end)
 end
-local function isPlrObj(inst)
-    local c = inst
-    while c and c ~= workspace do
-        if sv.Players:GetPlayerFromCharacter(c) or (sv.LocalPlayer.Character and c == sv.LocalPlayer.Character) then return true end
-        c = c.Parent
-    end
-    return false
+
+makeToggle("Tốc độ chạy (32)", "speed")
+makeToggle("ESP Quái + UFO + Đồ đổi chỗ", "esp")
+makeToggle("Auto chơi mèo", "cat")
+makeToggle("Full bright", "fullbright", function(on)
+    M.Lighting.Brightness = on and 4 or 2
+    M.Lighting.GlobalShadows = not on
+end)
+
+local tags, lastPos, moved = {}, {}, {}
+local function clearTags()
+    for k, g in pairs(tags) do pcall(function() g:Destroy() end); tags[k] = nil end
 end
-local function getPt(inst)
-    if not inst or not inst.Parent then return nil end
-    if inst:IsA("BasePart") then return inst end
-    if inst:IsA("Model") then
-        local p = inst.PrimaryPart or inst:FindFirstChild("HumanoidRootPart") or inst:FindFirstChild("Head") or inst:FindFirstChildWhichIsA("BasePart")
-        return (p and p:IsA("BasePart")) and p or nil
-    end
-    return nil
+local function addTag(obj, part, name)
+    if not obj or not obj.Parent or not part or not part.Parent or tags[obj] then return end
+    local bg = Instance.new("BillboardGui", part)
+    bg.Size = UDim2.new(0, 150, 0, 20)
+    bg.StudsOffset = Vector3.new(0, 2.5, 0)
+    bg.AlwaysOnTop = true
+    local tl = Instance.new("TextLabel", bg)
+    tl.Size = UDim2.new(1, 0, 1, 0)
+    tl.BackgroundTransparency = 1
+    tl.Text = name
+    tl.TextColor3 = Color3.fromRGB(255, 80, 95)
+    tl.Font = Enum.Font.GothamBold
+    tl.TextSize = 10
+    tl.TextStrokeTransparency = 0.3
+    tags[obj] = bg
 end
 
-local mons, ufos, moved, posTrack = {}, {}, {}, {}
-local function scanLight()
-    local mOut, uOut = {}, {}
-    local maxD = G.Cfg.LowLag and 4 or 6
-    local function walk(node, d)
-        if d > maxD then return end
-        for _, ch in ipairs(node:GetChildren()) do
-            if not isPlrObj(ch) and (ch:IsA("Model") or ch:IsA("BasePart")) then
-                local pt = getPt(ch)
+local tAccum = 0
+M.RunService.Heartbeat:Connect(function(dt)
+    tAccum += dt
+    if tAccum < 0.45 then return end
+    tAccum = 0
+
+    local ch = M.lp.Character
+    local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+    local root = ch and ch:FindFirstChild("HumanoidRootPart")
+    if hum and state.speed and hum.WalkSpeed ~= 32 then hum.WalkSpeed = 32 end
+
+    if state.esp then
+        for _, v in ipairs(workspace:GetDescendants()) do
+            if v:IsA("Model") and not M.Players:GetPlayerFromCharacter(v) and v ~= ch then
+                local pt = v.PrimaryPart or v:FindFirstChild("HumanoidRootPart") or v:FindFirstChildWhichIsA("BasePart")
                 if pt then
-                    if hasKw(ch.Name, UFO_KW) then table.insert(uOut, { obj = ch, part = pt, tag = "[UFO] " .. ch.Name })
-                    elseif ch:IsA("Model") and not hasKw(ch.Name, EXC_KW) then
-                        local hum = ch:FindFirstChildOfClass("Humanoid")
-                        if (hum and hum.Health > 0) or hasKw(ch.Name, MON_KW) then table.insert(mOut, { obj = ch, part = pt, tag = ch.Name }) end
-                    end
-                    if not pt.Anchored and not hasKw(ch.Name, EXC_KW) then
-                        local prev = posTrack[ch]
-                        if prev and (pt.Position - prev).Magnitude > 4.5 then moved[ch] = { obj = ch, part = pt, exp = os.clock() + 20, tag = "[ĐỒ ĐỔI CHỖ] " .. ch.Name } end
-                        posTrack[ch] = pt.Position
+                    local low = string.lower(v.Name)
+                    local isUfo = low:find("ufo") or low:find("alien") or low:find("saucer")
+                    local isMon = v:FindFirstChildOfClass("Humanoid") or low:find("visitor") or low:find("window") or low:find("monster") or low:find("quai") or low:find("entity")
+                    if isUfo then addTag(v, pt, "[UFO] " .. v.Name)
+                    elseif isMon then addTag(v, pt, v.Name) end
+                    if not pt.Anchored then
+                        local prev = lastPos[v]
+                        if prev and (pt.Position - prev).Magnitude > 4 then moved[v] = pt end
+                        lastPos[v] = pt.Position
                     end
                 end
             end
-            if ch:IsA("Folder") or ch:IsA("Model") then walk(ch, d + 1) end
         end
-    end
-    pcall(function() walk(workspace, 1) end)
-    mons, ufos = mOut, uOut
-end
-
-local function putTag(item, store, prefix, mode, myRoot)
-    local t, pt, lbl = item.obj, item.part, item.tag
-    if not t or not t.Parent or not pt or not pt.Parent then return end
-    local e = store[t] or {}; store[t] = e
-    local col = G.col(mode, 0)
-    if not G.Cfg.LowLag then
-        local h = e.H; if not h or not h.Parent then h = Instance.new("Highlight", ui.gui); h.Name = prefix.."_H"; h.FillTransparency = 0.75; h.OutlineTransparency = 0.1; h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop; e.H = h end
-        h.Adornee = t; h.FillColor = col; h.OutlineColor = col
-    elseif e.H then pcall(function() e.H:Destroy() end); e.H = nil end
-    local b = e.T; if not b or not b.Parent then
-        b = Instance.new("BillboardGui", pt); b.Name = prefix.."_T"; b.Size = UDim2.new(0, 148, 0, 20); b.StudsOffset = Vector3.new(0, 2.5, 0); b.AlwaysOnTop = true; e.T = b
-        local tl = Instance.new("TextLabel", b); tl.Name = "L"; tl.Size = UDim2.new(1, 0, 1, 0); tl.BackgroundTransparency = 1; tl.Font = Enum.Font.GothamBold; tl.TextSize = 10; tl.TextStrokeTransparency = 0.35
-    end
-    b.Adornee = pt
-    local dTxt = myRoot and string.format(" [%dm]", math.floor((pt.Position - myRoot.Position).Magnitude)) or ""
-    local tl = b:FindFirstChild("L"); if tl then tl.Text = lbl .. dTxt; tl.TextColor3 = col end
-end
-
-local function autoPlayCat(hum, root)
-    local bestP
-    for _, m in ipairs(mons) do if hasKw(m.obj.Name, {"cat","whiskers","meo","mèo","pet"}) then bestP = m.part; break end end
-    if not bestP then
-        for _, ch in ipairs(workspace:GetChildren()) do
-            if ch:IsA("Model") and not isPlrObj(ch) and hasKw(ch.Name, {"cat","whiskers","meo","mèo","pet"}) then bestP = getPt(ch); break end
+        for obj, pt in pairs(moved) do
+            if obj and obj.Parent and pt and pt.Parent then addTag(obj, pt, "[ĐỔI CHỖ] " .. obj.Name) else moved[obj] = nil end
         end
+    else
+        clearTags()
     end
-    if not bestP then return end
-    for _, d in ipairs(workspace:GetDescendants()) do
-        if d:IsA("ProximityPrompt") and d.Enabled then
-            local p = (d.Parent and d.Parent:IsA("BasePart") and d.Parent.Position) or bestP.Position
-            if (p - root.Position).Magnitude <= d.MaxActivationDistance + 8 then
-                pcall(function() if type(fireproximityprompt)=="function" then fireproximityprompt(d) else d:InputHoldBegin(); task.wait(0.05); d:InputHoldEnd() end end)
+
+    if state.cat and hum and root then
+        for _, v in ipairs(workspace:GetDescendants()) do
+            if v:IsA("Model") and v ~= ch and not M.Players:GetPlayerFromCharacter(v) then
+                local low = string.lower(v.Name)
+                if low:find("cat") or low:find("meo") or low:find("mèo") or low:find("whiskers") then
+                    local pt = v.PrimaryPart or v:FindFirstChildWhichIsA("BasePart")
+                    if pt then
+                        if (pt.Position - root.Position).Magnitude > 5 then hum:MoveTo(pt.Position) end
+                        for _, pr in ipairs(workspace:GetDescendants()) do
+                            if pr:IsA("ProximityPrompt") and pr.Enabled then
+                                pcall(function() fireproximityprompt(pr) end)
+                            end
+                        end
+                        break
+                    end
+                end
             end
         end
     end
-    if (bestP.Position - root.Position).Magnitude > 6 and hum then pcall(function() hum:MoveTo(bestP.Position) end) end
-end
-
-sv.RunService.Heartbeat:Connect(function()
-    if not ui.gui or not ui.gui.Parent then return end
-    local now = os.clock()
-    local scanGap = G.Cfg.LowLag and 1.4 or 0.8
-    local espGap = G.Cfg.LowL
+end)
