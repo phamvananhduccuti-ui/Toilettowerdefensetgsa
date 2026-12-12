@@ -1,0 +1,1083 @@
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
+local TeleportService = game:GetService("TeleportService")
+local HttpService = game:GetService("HttpService")
+
+local player = Players.LocalPlayer
+local pGui = player:WaitForChild("PlayerGui")
+local parentGui = pGui
+pcall(function()
+	if gethui and gethui() then
+		parentGui = gethui()
+	end
+end)
+
+if parentGui:FindFirstChild("CatSittingCompactHub") then
+	parentGui.CatSittingCompactHub:Destroy()
+end
+
+local SAVE_FILE = "CatSittingCompact_Cfg.json"
+local cfg = {
+	lang = "vi",
+	accentId = "Cyan",
+	wsOn = false,
+	wsVal = 16,
+	avoidOn = false,
+	espPlr = false,
+	espEnt = false,
+	remEat = false,
+	remPoop = false,
+	remMail = false,
+	remCat = false,
+	brightOn = false,
+	questOn = false,
+	playOn = false,
+	catLaserOn = false,
+	mailOn = false,
+	cookOn = false,
+	replayOn = false,
+}
+
+pcall(function()
+	if isfile and readfile and isfile(SAVE_FILE) then
+		local dec = HttpService:JSONDecode(readfile(SAVE_FILE))
+		if typeof(dec) == "table" then
+			for k, v in pairs(dec) do
+				if cfg[k] ~= nil then
+					cfg[k] = v
+				end
+			end
+		end
+	end
+end)
+
+local function saveCfg()
+	pcall(function()
+		if writefile then
+			writefile(SAVE_FILE, HttpService:JSONEncode(cfg))
+		end
+	end)
+end
+
+local PALETTES = {
+	{id = "Cyan", vi = "Xanh cyan", en = "Cyan", bg = Color3.fromRGB(16, 20, 30), panel = Color3.fromRGB(24, 30, 44), card = Color3.fromRGB(32, 40, 58), accent = Color3.fromRGB(35, 215, 255), text = Color3.fromRGB(242, 248, 255)},
+	{id = "Green", vi = "Xanh lá", en = "Green", bg = Color3.fromRGB(14, 24, 17), panel = Color3.fromRGB(20, 34, 24), card = Color3.fromRGB(28, 46, 33), accent = Color3.fromRGB(80, 235, 125), text = Color3.fromRGB(242, 255, 246)},
+	{id = "Red", vi = "Màu đỏ", en = "Red", bg = Color3.fromRGB(25, 15, 18), panel = Color3.fromRGB(36, 21, 25), card = Color3.fromRGB(48, 28, 34), accent = Color3.fromRGB(255, 80, 100), text = Color3.fromRGB(255, 244, 246)},
+	{id = "Gold", vi = "Vàng kim", en = "Gold", bg = Color3.fromRGB(25, 21, 13), panel = Color3.fromRGB(36, 30, 18), card = Color3.fromRGB(48, 40, 24), accent = Color3.fromRGB(255, 205, 65), text = Color3.fromRGB(255, 250, 240)},
+	{id = "Violet", vi = "Màu tím", en = "Violet", bg = Color3.fromRGB(20, 15, 28), panel = Color3.fromRGB(28, 21, 40), card = Color3.fromRGB(38, 29, 54), accent = Color3.fromRGB(185, 110, 255), text = Color3.fromRGB(248, 242, 255)},
+}
+
+local function getPal()
+	for _, p in ipairs(PALETTES) do
+		if p.id == cfg.accentId then return p end
+	end
+	return PALETTES[1]
+end
+
+local TXT = {
+	vi = {
+		title = "7 Day Cat-sitting",
+		t1 = "Người chơi", t2 = "ESP", t3 = "Độ sáng", t4 = "Hỗ trợ", t5 = "Màu", t6 = "Cài đặt",
+		ws = "Tốc độ chạy", speed = "Độ chạy", avoid = "Tránh quái",
+		espPlr = "ESP Người chơi", espEnt = "ESP Vật thể", reset = "Reset ESP",
+		remEat = "Nhắc ăn", remPoop = "Nhắc phân", remMail = "Nhắc thư", remCat = "Nhắc mèo",
+		bright = "Full bright", quest = "Auto nhiệm vụ", play = "Auto chơi",
+		catLaser = "Auto chơi mèo", mail = "Auto lấy thư", cook = "Auto nấu & ăn",
+		replay = "Auto chơi lại", rejoin = "Vào lại", lobby = "Về sảnh",
+		respawn = "Hồi sinh", destroy = "Xoá menu", tp = "Dịch chuyển", tpPh = "Tên người chơi...",
+		lang = "VN / EN", save = "Lưu", clear = "Xoá lưu",
+	},
+	en = {
+		title = "7 Day Cat-sitting",
+		t1 = "Player", t2 = "ESP", t3 = "Bright", t4 = "Support", t5 = "Color", t6 = "Settings",
+		ws = "WalkSpeed", speed = "Speed", avoid = "Avoid Monster",
+		espPlr = "Player ESP", espEnt = "Entity ESP", reset = "Reset ESP",
+		remEat = "Eat", remPoop = "Poop", remMail = "Mail", remCat = "Cat",
+		bright = "Full bright", quest = "Auto Quest", play = "Auto Play",
+		catLaser = "Auto Play Cat", mail = "Auto Mail", cook = "Auto Cook/Eat",
+		replay = "Auto Replay", rejoin = "Rejoin", lobby = "Lobby",
+		respawn = "Respawn", destroy = "Destroy", tp = "Teleport", tpPh = "Player name...",
+		lang = "EN / VN", save = "Save", clear = "Clear Save",
+	}
+}
+
+local function L(k)
+	local t = TXT[cfg.lang] or TXT.vi
+	return t[k] or k
+end
+
+local MAIL_W = {"mail", "letter", "mailbox", "envelope", "parcel", "package", "post", "thư", "thu"}
+local EAT_W = {"cook", "stove", "oven", "pan", "pot", "food", "meal", "eat", "feed", "bowl", "fridge", "dish", "nấu", "ăn"}
+local POOP_W = {"poop", "mess", "litter", "clean", "dirt", "dọn", "phân"}
+local CAT_W = {"laser", "pointer", "toy", "yarn", "feather", "wand", "cat", "kitten", "pet", "mèo", "chơi"}
+local LIGHT_W = {"light", "lamp", "power", "breaker", "switch", "bulb", "điện", "đèn"}
+
+local function isPlrChar(m)
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p.Character and (m == p.Character or m:IsDescendantOf(p.Character)) then
+			return true
+		end
+	end
+	return false
+end
+
+local function getAdornee(inst)
+	if inst:IsA("Model") then
+		if inst.PrimaryPart and inst.PrimaryPart:IsA("BasePart") then return inst.PrimaryPart end
+		local hrp = inst:FindFirstChild("HumanoidRootPart")
+		if hrp and hrp:IsA("BasePart") then return hrp end
+		for _, d in ipairs(inst:GetDescendants()) do
+			if d:IsA("BasePart") then return d end
+		end
+	elseif inst:IsA("BasePart") then
+		return inst
+	end
+	return nil
+end
+
+local function pathText(inst)
+	local s = {}
+	local c = inst
+	for _ = 1, 5 do
+		if not c or c == workspace then break end
+		table.insert(s, c.Name)
+		c = c.Parent
+	end
+	return string.lower(table.concat(s, " "))
+end
+
+local function hasWord(t, list)
+	for _, w in ipairs(list) do
+		if string.find(t, w, 1, true) then return true end
+	end
+	return false
+end
+
+local espMap = {}
+local function clearEsp()
+	for k, v in pairs(espMap) do
+		if v.hl and v.hl.Parent then v.hl:Destroy() end
+		if v.bb and v.bb.Parent then v.bb:Destroy() end
+		espMap[k] = nil
+	end
+end
+
+local function upsertEsp(key, model, ad, tag, col)
+	if not model or not model.Parent or not ad or not ad.Parent then return end
+	local cur = espMap[key]
+	if cur and cur.hl and cur.hl.Parent and cur.bb and cur.bb.Parent then
+		cur.hl.Adornee = model
+		cur.hl.FillColor = col
+		cur.bb.Adornee = ad
+		if cur.lbl then cur.lbl.TextColor3 = col end
+		cur.tag = tag
+		return
+	end
+	local hl = Instance.new("Highlight")
+	hl.Adornee = model
+	hl.FillColor = col
+	hl.OutlineColor = Color3.new(1, 1, 1)
+	hl.FillTransparency = 0.6
+	hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	hl.Parent = model
+
+	local bb = Instance.new("BillboardGui")
+	bb.Adornee = ad
+	bb.Size = UDim2.new(0, 140, 0, 24)
+	bb.StudsOffset = Vector3.new(0, 2.8, 0)
+	bb.AlwaysOnTop = true
+	bb.Parent = ad
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, 0, 1, 0)
+	lbl.BackgroundColor3 = Color3.fromRGB(16, 18, 28)
+	lbl.BackgroundTransparency = 0.2
+	lbl.TextColor3 = col
+	lbl.Font = Enum.Font.GothamBold
+	lbl.TextSize = 10
+	lbl.TextScaled = true
+	lbl.Text = tag
+	lbl.Parent = bb
+	Instance.new("UICorner", lbl).CornerRadius = UDim.new(0, 5)
+
+	espMap[key] = {hl = hl, bb = bb, lbl = lbl, ad = ad, tag = tag}
+end
+
+local function refreshEspNow()
+	local col = getPal().accent
+	local keep = {}
+
+	if cfg.espPlr then
+		for _, p in ipairs(Players:GetPlayers()) do
+			if p ~= player and p.Character then
+				local ad = getAdornee(p.Character)
+				if ad then
+					local k = "p_" .. tostring(p.UserId)
+					keep[k] = true
+					upsertEsp(k, p.Character, ad, p.DisplayName, col)
+				end
+			end
+		end
+	end
+
+	if cfg.espEnt then
+		local n = 0
+		for _, obj in ipairs(workspace:GetChildren()) do
+			if n >= 45 then break end
+			if obj ~= workspace and obj ~= workspace.CurrentCamera and not isPlrChar(obj) and obj:IsA("Model") then
+				local ad = getAdornee(obj)
+				if ad then
+					local mx = math.max(ad.Size.X, ad.Size.Y, ad.Size.Z)
+					if obj:FindFirstChildOfClass("Humanoid") or (mx >= 1.2 and mx <= 30) then
+						local k = "e_" .. tostring(obj:GetDebugId())
+						keep[k] = true
+						upsertEsp(k, obj, ad, obj.Name, col)
+						n += 1
+					end
+				end
+			end
+		end
+	end
+
+	if cfg.remEat or cfg.remPoop or cfg.remMail or cfg.remCat then
+		local cEat, cPoop, cMail, cCat = 0, 0, 0, 0
+		for _, d in ipairs(workspace:GetDescendants()) do
+			if not isPlrChar(d) and (d:IsA("ProximityPrompt") or d:IsA("ClickDetector") or d:IsA("Model") or d:IsA("BasePart")) then
+				local target = (d:IsA("Model") or d:IsA("BasePart")) and d or d.Parent
+				if target and (target:IsA("Model") or target:IsA("BasePart")) then
+					local ad = getAdornee(target)
+					if ad then
+						local info = string.lower(d.Name .. " " .. target.Name .. " " .. (d:IsA("ProximityPrompt") and (d.ObjectText .. " " .. d.ActionText) or "") .. " " .. pathText(d))
+						if cfg.remEat and cEat < 6 and hasWord(info, EAT_W) then
+							cEat += 1
+							local k = "re_" .. tostring(target:GetDebugId())
+							keep[k] = true
+							upsertEsp(k, target, ad, L("remEat"), col)
+						elseif cfg.remPoop and cPoop < 6 and hasWord(info, POOP_W) then
+							cPoop += 1
+							local k = "rp_" .. tostring(target:GetDebugId())
+							keep[k] = true
+							upsertEsp(k, target, ad, L("remPoop"), col)
+						elseif cfg.remMail and cMail < 6 and hasWord(info, MAIL_W) then
+							cMail += 1
+							local k = "rm_" .. tostring(target:GetDebugId())
+							keep[k] = true
+							upsertEsp(k, target, ad, L("remMail"), col)
+						elseif cfg.remCat and cCat < 6 and hasWord(info, CAT_W) then
+							cCat += 1
+							local k = "rc_" .. tostring(target:GetDebugId())
+							keep[k] = true
+							upsertEsp(k, target, ad, L("remCat"), col)
+						end
+					end
+				end
+			end
+		end
+	end
+
+	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	for k, v in pairs(espMap) do
+		if not keep[k] or not v.ad or not v.ad.Parent then
+			if v.hl and v.hl.Parent then v.hl:Destroy() end
+			if v.bb and v.bb.Parent then v.bb:Destroy() end
+			espMap[k] = nil
+		elseif hrp and v.lbl then
+			local dist = math.floor((v.ad.Position - hrp.Position).Magnitude + 0.5)
+			v.lbl.Text = v.tag .. " [" .. tostring(dist) .. "m]"
+		end
+	end
+end
+
+local savedLight = {
+	Ambient = Lighting.Ambient,
+	OutdoorAmbient = Lighting.OutdoorAmbient,
+	Brightness = Lighting.Brightness,
+	GlobalShadows = Lighting.GlobalShadows,
+	FogEnd = Lighting.FogEnd,
+	ClockTime = Lighting.ClockTime,
+}
+
+local function applyLight()
+	if cfg.brightOn then
+		Lighting.Ambient = Color3.new(1, 1, 1)
+		Lighting.OutdoorAmbient = Color3.new(1, 1, 1)
+		Lighting.Brightness = 3
+		Lighting.GlobalShadows = false
+		Lighting.FogEnd = 100000
+		Lighting.ClockTime = 14
+	else
+		Lighting.Ambient = savedLight.Ambient
+		Lighting.OutdoorAmbient = savedLight.OutdoorAmbient
+		Lighting.Brightness = savedLight.Brightness
+		Lighting.GlobalShadows = savedLight.GlobalShadows
+		Lighting.FogEnd = savedLight.FogEnd
+		Lighting.ClockTime = savedLight.ClockTime
+	end
+end
+
+local function tpSafe(hrp, targetPos)
+	if not hrp or hrp.Anchored then return end
+	pcall(function()
+		hrp.AssemblyLinearVelocity = Vector3.zero
+		hrp.AssemblyAngularVelocity = Vector3.zero
+		hrp.CFrame = CFrame.new(targetPos)
+	end)
+end
+
+local function fireNear(words, hrp)
+	for _, d in ipairs(workspace:GetDescendants()) do
+		if d:IsA("ProximityPrompt") and d.Enabled and d.Parent then
+			local ad = getAdornee(d.Parent)
+			if ad then
+				local info = string.lower(d.Name .. " " .. d.ObjectText .. " " .. d.ActionText .. " " .. pathText(d))
+				if hasWord(info, words) then
+					if (ad.Position - hrp.Position).Magnitude > 6 then
+						tpSafe(hrp, ad.Position + Vector3.new(0, 2.5, 0))
+					end
+					pcall(function()
+						d.RequiresLineOfSight = false
+						if fireproximityprompt then fireproximityprompt(d) end
+					end)
+					return true
+				end
+			end
+		elseif d:IsA("ClickDetector") and d.Parent then
+			local ad = getAdornee(d.Parent)
+			if ad then
+				local info = string.lower(d.Name .. " " .. pathText(d))
+				if hasWord(info, words) then
+					if (ad.Position - hrp.Position).Magnitude > 6 then
+						tpSafe(hrp, ad.Position + Vector3.new(0, 2.5, 0))
+					end
+					pcall(function()
+						if fireclickdetector then fireclickdetector(d) end
+					end)
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
+local function runCatLaser(hrp)
+	local catPos = nil
+	for _, o in ipairs(workspace:GetDescendants()) do
+		if (o:IsA("Model") or o:IsA("BasePart")) and not isPlrChar(o) then
+			local n = string.lower(o.Name)
+			if string.find(n, "cat", 1, true) or string.find(n, "mèo", 1, true) then
+				local ad = getAdornee(o)
+				if ad then catPos = ad.Position break end
+			end
+		end
+	end
+	if catPos and (catPos - hrp.Position).Magnitude > 6 then
+		tpSafe(hrp, catPos + Vector3.new(0, 2, 2.5))
+	end
+	pcall(function()
+		local char = player.Character
+		local bp = player:FindFirstChild("Backpack")
+		for _, bag in ipairs({char, bp}) do
+			if bag then
+				for _, t in ipairs(bag:GetChildren()) do
+					if t:IsA("Tool") and hasWord(string.lower(t.Name), CAT_W) then
+						local hum = char and char:FindFirstChildOfClass("Humanoid")
+						if hum and t.Parent ~= char then hum:EquipTool(t) end
+						t:Activate()
+						return
+					end
+				end
+			end
+		end
+	end)
+end
+
+local function makeDraggable(frame, handle)
+	handle = handle or frame
+	local dragging, dragInput, dragStart, startPos, moved = false, nil, nil, nil, false
+	handle.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			moved = false
+			dragStart = inp.Position
+			startPos = frame.Position
+			inp.Changed:Connect(function()
+				if inp.UserInputState == Enum.UserInputState.End then dragging = false end
+			end)
+		end
+	end)
+	handle.InputChanged:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch then
+			dragInput = inp
+		end
+	end)
+	UIS.InputChanged:Connect(function(inp)
+		if dragging and inp == dragInput then
+			local d = inp.Position - dragStart
+			if d.Magnitude > 4 then moved = true end
+			frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
+		end
+	end)
+	return function() return moved end
+end
+
+local pal = getPal()
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "CatSittingCompactHub"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.DisplayOrder = 1000
+gui.Parent = parentGui
+
+local menuBtn = Instance.new("TextButton")
+menuBtn.Size = UDim2.new(0, 50, 0, 50)
+menuBtn.Position = UDim2.new(0.05, 0, 0.22, 0)
+menuBtn.BackgroundColor3 = Color3.fromRGB(18, 22, 26)
+menuBtn.Text = "Menu"
+menuBtn.TextColor3 = Color3.fromRGB(92, 214, 92)
+menuBtn.Font = Enum.Font.GothamBold
+menuBtn.TextSize = 11
+menuBtn.ZIndex = 70
+menuBtn.Parent = gui
+Instance.new("UICorner", menuBtn).CornerRadius = UDim.new(1, 0)
+local menuStroke = Instance.new("UIStroke", menuBtn)
+menuStroke.Color = Color3.fromRGB(92, 214, 92)
+menuStroke.Thickness = 1.6
+
+local floatBox = Instance.new("Frame")
+floatBox.Size = UDim2.new(0, 114, 0, 146)
+floatBox.Position = UDim2.new(0.05, 0, 0.35, 0)
+floatBox.BackgroundColor3 = pal.panel
+floatBox.BorderSizePixel = 0
+floatBox.Visible = false
+floatBox.ZIndex = 72
+floatBox.Parent = gui
+Instance.new("UICorner", floatBox).CornerRadius = UDim.new(0, 10)
+local floatStroke = Instance.new("UIStroke", floatBox)
+floatStroke.Color = pal.accent
+floatStroke.Thickness = 1.5
+
+local floatBar = Instance.new("Frame")
+floatBar.Size = UDim2.new(1, 0, 0, 22)
+floatBar.BackgroundColor3 = pal.card
+floatBar.BorderSizePixel = 0
+floatBar.ZIndex = 73
+floatBar.Parent = floatBox
+Instance.new("UICorner", floatBar).CornerRadius = UDim.new(0, 10)
+
+local floatLbl = Instance.new("TextLabel")
+floatLbl.Size = UDim2.new(1, -24, 1, 0)
+floatLbl.Position = UDim2.new(0, 8, 0, 0)
+floatLbl.BackgroundTransparency = 1
+floatLbl.TextXAlignment = Enum.TextXAlignment.Left
+floatLbl.Text = "ESP"
+floatLbl.TextColor3 = pal.accent
+floatLbl.Font = Enum.Font.GothamBold
+floatLbl.TextSize = 10
+floatLbl.ZIndex = 74
+floatLbl.Parent = floatBar
+
+local floatMini = Instance.new("TextButton")
+floatMini.Size = UDim2.new(0, 18, 0, 18)
+floatMini.Position = UDim2.new(1, -20, 0.5, -9)
+floatMini.BackgroundColor3 = pal.panel
+floatMini.Text = "-"
+floatMini.TextColor3 = pal.text
+floatMini.Font = Enum.Font.GothamBold
+floatMini.TextSize = 12
+floatMini.ZIndex = 75
+floatMini.Parent = floatBar
+Instance.new("UICorner", floatMini).CornerRadius = UDim.new(0, 5)
+
+local floatGridHolder = Instance.new("Frame")
+floatGridHolder.Size = UDim2.new(1, -10, 1, -28)
+floatGridHolder.Position = UDim2.new(0, 5, 0, 25)
+floatGridHolder.BackgroundTransparency = 1
+floatGridHolder.ZIndex = 73
+floatGridHolder.Parent = floatBox
+
+local gLayout = Instance.new("UIGridLayout", floatGridHolder)
+gLayout.CellSize = UDim2.new(0.5, -2, 0.5, -2)
+gLayout.CellPadding = UDim2.new(0, 4, 0, 4)
+
+local floatMiniState = false
+floatMini.MouseButton1Click:Connect(function()
+	floatMiniState = not floatMiniState
+	floatGridHolder.Visible = not floatMiniState
+	floatMini.Text = floatMiniState and "+" or "-"
+	floatBox.Size = floatMiniState and UDim2.new(0, 72, 0, 26) or UDim2.new(0, 114, 0, 146)
+end)
+
+local win = Instance.new("Frame")
+win.Size = UDim2.new(0, 440, 0, 265)
+win.Position = UDim2.new(0.5, -220, 0.5, -132)
+win.BackgroundColor3 = pal.bg
+win.BorderSizePixel = 0
+win.Visible = true
+win.ZIndex = 40
+win.Parent = gui
+Instance.new("UICorner", win).CornerRadius = UDim.new(0, 12)
+local winStroke = Instance.new("UIStroke", win)
+winStroke.Color = pal.accent
+winStroke.Thickness = 1.6
+
+local top = Instance.new("Frame")
+top.Size = UDim2.new(1, 0, 0, 34)
+top.BackgroundColor3 = pal.panel
+top.BorderSizePixel = 0
+top.ZIndex = 41
+top.Parent = win
+Instance.new("UICorner", top).CornerRadius = UDim.new(0, 12)
+
+local titleLbl = Instance.new("TextLabel")
+titleLbl.Size = UDim2.new(1, -70, 1, 0)
+titleLbl.Position = UDim2.new(0, 10, 0, 0)
+titleLbl.BackgroundTransparency = 1
+titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+titleLbl.Text = L("title")
+titleLbl.TextColor3 = pal.text
+titleLbl.Font = Enum.Font.GothamBold
+titleLbl.TextSize = 12
+titleLbl.ZIndex = 42
+titleLbl.Parent = top
+
+local hideBtn = Instance.new("TextButton")
+hideBtn.Size = UDim2.new(0, 24, 0, 24)
+hideBtn.Position = UDim2.new(1, -30, 0.5, -12)
+hideBtn.BackgroundColor3 = pal.card
+hideBtn.Text = "-"
+hideBtn.TextColor3 = pal.text
+hideBtn.Font = Enum.Font.GothamBold
+hideBtn.TextSize = 14
+hideBtn.ZIndex = 43
+hideBtn.Parent = top
+Instance.new("UICorner", hideBtn).CornerRadius = UDim.new(0, 6)
+
+local tabsFrame = Instance.new("ScrollingFrame")
+tabsFrame.Size = UDim2.new(0, 110, 1, -44)
+tabsFrame.Position = UDim2.new(0, 8, 0, 39)
+tabsFrame.BackgroundColor3 = pal.panel
+tabsFrame.BorderSizePixel = 0
+tabsFrame.ScrollBarThickness = 2
+tabsFrame.AutomaticCanvasSize = Enum.AutomaticSize.Y
+tabsFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
+tabsFrame.ZIndex = 41
+tabsFrame.Parent = win
+Instance.new("UICorner", tabsFrame).CornerRadius = UDim.new(0, 8)
+local tList = Instance.new("UIListLayout", tabsFrame)
+tList.Padding = UDim.new(0, 4)
+local tPad = Instance.new("UIPadding", tabsFrame)
+tPad.PaddingTop = UDim.new(0, 6)
+tPad.PaddingBottom = UDim.new(0, 6)
+tPad.PaddingLeft = UDim.new(0, 6)
+tPad.PaddingRight = UDim.new(0, 6)
+
+local bodyFrame = Instance.new("Frame")
+bodyFrame.Size = UDim2.new(1, -128, 1, -44)
+bodyFrame.Position = UDim2.new(0, 122, 0, 39)
+bodyFrame.BackgroundColor3 = pal.panel
+bodyFrame.BorderSizePixel = 0
+bodyFrame.ZIndex = 41
+bodyFrame.Parent = win
+Instance.new("UICorner", bodyFrame).CornerRadius = UDim.new(0, 8)
+
+local pages, tabBtns = {}, {}
+local curTab = "1"
+local uiRefs = {}
+
+local function openTab(k)
+	curTab = k
+	local p = getPal()
+	for id, pg in pairs(pages) do pg.Visible = (id == k) end
+	for id, b in pairs(tabBtns) do
+		local on = (id == k)
+		b.BackgroundColor3 = on and p.accent or p.card
+		b.TextColor3 = on and Color3.fromRGB(10, 14, 22) or p.text
+	end
+end
+
+local function refreshAllUI()
+	local p = getPal()
+	win.BackgroundColor3 = p.bg
+	winStroke.Color = p.accent
+	top.BackgroundColor3 = p.panel
+	titleLbl.Text = L("title")
+	titleLbl.TextColor3 = p.text
+	hideBtn.BackgroundColor3 = p.card
+	hideBtn.TextColor3 = p.text
+	tabsFrame.BackgroundColor3 = p.panel
+	bodyFrame.BackgroundColor3 = p.panel
+	floatBox.BackgroundColor3 = p.panel
+	floatStroke.Color = p.accent
+	floatBar.BackgroundColor3 = p.card
+	floatLbl.TextColor3 = p.accent
+	floatMini.BackgroundColor3 = p.panel
+	floatMini.TextColor3 = p.text
+
+	tabBtns["1"].Text = L("t1")
+	tabBtns["2"].Text = L("t2")
+	tabBtns["3"].Text = L("t3")
+	tabBtns["4"].Text = L("t4")
+	tabBtns["5"].Text = L("t5")
+	tabBtns["6"].Text = L("t6")
+
+	for _, fn in ipairs(uiRefs) do fn(p) end
+	openTab(curTab)
+	refreshEspNow()
+end
+
+for i, k in ipairs({"1", "2", "3", "4", "5", "6"}) do
+	local tb = Instance.new("TextButton")
+	tb.Size = UDim2.new(1, 0, 0, 30)
+	tb.LayoutOrder = i
+	tb.BackgroundColor3 = pal.card
+	tb.Text = k
+	tb.TextColor3 = pal.text
+	tb.Font = Enum.Font.GothamBold
+	tb.TextSize = 11
+	tb.ZIndex = 42
+	tb.Parent = tabsFrame
+	Instance.new("UICorner", tb).CornerRadius = UDim.new(0, 7)
+	tabBtns[k] = tb
+
+	local pg = Instance.new("ScrollingFrame")
+	pg.Size = UDim2.new(1, -10, 1, -10)
+	pg.Position = UDim2.new(0, 5, 0, 5)
+	pg.BackgroundTransparency = 1
+	pg.ScrollBarThickness = 2
+	pg.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	pg.CanvasSize = UDim2.new(0, 0, 0, 0)
+	pg.Visible = false
+	pg.ZIndex = 42
+	pg.Parent = bodyFrame
+	local pl = Instance.new("UIListLayout", pg)
+	pl.Padding = UDim.new(0, 5)
+	pages[k] = pg
+
+	tb.MouseButton1Click:Connect(function() openTab(k) end)
+end
+
+local function addToggle(parent, labelKey, getState, setState)
+	local row = Instance.new("TextButton")
+	row.Size = UDim2.new(1, 0, 0, 34)
+	row.BackgroundColor3 = pal.card
+	row.Text = ""
+	row.ZIndex = 43
+	row.Parent = parent
+	Instance.new("UICorner", row).CornerRadius = UDim.new(0, 7)
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, -56, 1, 0)
+	lbl.Position = UDim2.new(0, 8, 0, 0)
+	lbl.BackgroundTransparency = 1
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.Text = L(labelKey)
+	lbl.TextColor3 = pal.text
+	lbl.Font = Enum.Font.GothamBold
+	lbl.TextSize = 11
+	lbl.ZIndex = 44
+	lbl.Parent = row
+
+	local pill = Instance.new("Frame")
+	pill.Size = UDim2.new(0, 38, 0, 20)
+	pill.Position = UDim2.new(1, -46, 0.5, -10)
+	pill.BorderSizePixel = 0
+	pill.ZIndex = 44
+	pill.Parent = row
+	Instance.new("UICorner", pill).CornerRadius = UDim.new(1, 0)
+
+	local knob = Instance.new("Frame")
+	knob.Size = UDim2.new(0, 14, 0, 14)
+	knob.BorderSizePixel = 0
+	knob.ZIndex = 45
+	knob.Parent = pill
+	Instance.new("UICorner", knob).CornerRadius = UDim.new(1, 0)
+
+	local function paint(p)
+		row.BackgroundColor3 = p.card
+		lbl.Text = L(labelKey)
+		lbl.TextColor3 = p.text
+		local on = getState()
+		pill.BackgroundColor3 = on and p.accent or Color3.fromRGB(60, 68, 88)
+		knob.Position = on and UDim2.new(1, -17, 0.5, -7) or UDim2.new(0, 3, 0.5, -7)
+	end
+
+	row.MouseButton1Click:Connect(function()
+		setState(not getState())
+		paint(getPal())
+	end)
+
+	table.insert(uiRefs, paint)
+	paint(pal)
+end
+
+local function addFloatBtn(labelKey, getState, setState)
+	local b = Instance.new("TextButton")
+	b.BackgroundColor3 = pal.card
+	b.Text = L(labelKey)
+	b.TextColor3 = pal.text
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 9
+	b.TextWrapped = true
+	b.ZIndex = 74
+	b.Parent = floatGridHolder
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+
+	local function paint(p)
+		b.Text = L(labelKey)
+		local on = getState()
+		b.BackgroundColor3 = on and p.accent or p.card
+		b.TextColor3 = on and Color3.fromRGB(10, 14, 22) or p.text
+	end
+
+	b.MouseButton1Click:Connect(function()
+		setState(not getState())
+		paint(getPal())
+		refreshEspNow()
+	end)
+
+	table.insert(uiRefs, paint)
+	paint(pal)
+end
+
+addFloatBtn("remEat", function() return cfg.remEat end, function(v) cfg.remEat = v end)
+addFloatBtn("remPoop", function() return cfg.remPoop end, function(v) cfg.remPoop = v end)
+addFloatBtn("remMail", function() return cfg.remMail end, function(v) cfg.remMail = v end)
+addFloatBtn("remCat", function() return cfg.remCat end, function(v) cfg.remCat = v end)
+
+addToggle(pages["1"], "ws", function() return cfg.wsOn end, function(v) cfg.wsOn = v end)
+
+local spCard = Instance.new("Frame")
+spCard.Size = UDim2.new(1, 0, 0, 50)
+spCard.BackgroundColor3 = pal.card
+spCard.BorderSizePixel = 0
+spCard.ZIndex = 43
+spCard.Parent = pages["1"]
+Instance.new("UICorner", spCard).CornerRadius = UDim.new(0, 7)
+
+local spLbl = Instance.new("TextLabel")
+spLbl.Size = UDim2.new(0.6, -8, 0, 18)
+spLbl.Position = UDim2.new(0, 8, 0, 4)
+spLbl.BackgroundTransparency = 1
+spLbl.TextXAlignment = Enum.TextXAlignment.Left
+spLbl.Text = L("speed")
+spLbl.TextColor3 = pal.text
+spLbl.Font = Enum.Font.GothamBold
+spLbl.TextSize = 11
+spLbl.ZIndex = 44
+spLbl.Parent = spCard
+
+local spValLbl = Instance.new("TextLabel")
+spValLbl.Size = UDim2.new(0.4, -8, 0, 18)
+spValLbl.Position = UDim2.new(0.6, 0, 0, 4)
+spValLbl.BackgroundTransparency = 1
+spValLbl.TextXAlignment = Enum.TextXAlignment.Right
+spValLbl.Text = tostring(cfg.wsVal)
+spValLbl.TextColor3 = pal.accent
+spValLbl.Font = Enum.Font.GothamBold
+spValLbl.TextSize = 11
+spValLbl.ZIndex = 44
+spValLbl.Parent = spCard
+
+local track = Instance.new("Frame")
+track.Size = UDim2.new(1, -16, 0, 8)
+track.Position = UDim2.new(0, 8, 0, 30)
+track.BackgroundColor3 = pal.panel
+track.BorderSizePixel = 0
+track.ZIndex = 44
+track.Parent = spCard
+Instance.new("UICorner", track).CornerRadius = UDim.new(1, 0)
+
+local fill = Instance.new("Frame")
+fill.Size = UDim2.new((cfg.wsVal - 1) / 79, 0, 1, 0)
+fill.BackgroundColor3 = pal.accent
+fill.BorderSizePixel = 0
+fill.ZIndex = 45
+fill.Parent = track
+Instance.new("UICorner", fill).CornerRadius = UDim.new(1, 0)
+
+local sliding = false
+local function setSpeedFromX(x)
+	if track.AbsoluteSize.X <= 0 then return end
+	local a = math.clamp((x - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1)
+	cfg.wsVal = math.clamp(math.floor(1 + a * 79 + 0.5), 1, 80)
+	fill.Size = UDim2.new((cfg.wsVal - 1) / 79, 0, 1, 0)
+	spValLbl.Text = tostring(cfg.wsVal)
+end
+track.InputBegan:Connect(function(inp)
+	if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+		sliding = true
+		setSpeedFromX(inp.Position.X)
+	end
+end)
+UIS.InputEnded:Connect(function(inp)
+	if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+		sliding = false
+	end
+end)
+UIS.InputChanged:Connect(function(inp)
+	if sliding and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
+		setSpeedFromX(inp.Position.X)
+	end
+end)
+table.insert(uiRefs, function(p)
+	spCard.BackgroundColor3 = p.card
+	spLbl.Text = L("speed")
+	spLbl.TextColor3 = p.text
+	spValLbl.TextColor3 = p.accent
+	track.BackgroundColor3 = p.panel
+	fill.BackgroundColor3 = p.accent
+	fill.Size = UDim2.new((cfg.wsVal - 1) / 79, 0, 1, 0)
+	spValLbl.Text = tostring(cfg.wsVal)
+end)
+
+addToggle(pages["1"], "avoid", function() return cfg.avoidOn end, function(v) cfg.avoidOn = v end)
+
+addToggle(pages["2"], "espPlr", function() return cfg.espPlr end, function(v) cfg.espPlr = v; refreshEspNow() end)
+addToggle(pages["2"], "espEnt", function() return cfg.espEnt end, function(v) cfg.espEnt = v; refreshEspNow() end)
+
+local rstBtn = Instance.new("TextButton")
+rstBtn.Size = UDim2.new(1, 0, 0, 32)
+rstBtn.BackgroundColor3 = pal.card
+rstBtn.Text = L("reset")
+rstBtn.TextColor3 = pal.text
+rstBtn.Font = Enum.Font.GothamBold
+rstBtn.TextSize = 11
+rstBtn.ZIndex = 43
+rstBtn.Parent = pages["2"]
+Instance.new("UICorner", rstBtn).CornerRadius = UDim.new(0, 7)
+rstBtn.MouseButton1Click:Connect(function() clearEsp(); refreshEspNow() end)
+table.insert(uiRefs, function(p) rstBtn.BackgroundColor3 = p.card; rstBtn.Text = L("reset"); rstBtn.TextColor3 = p.text end)
+
+addToggle(pages["3"], "bright", function() return cfg.brightOn end, function(v) cfg.brightOn = v; applyLight() end)
+
+addToggle(pages["4"], "quest", function() return cfg.questOn end, function(v) cfg.questOn = v end)
+addToggle(pages["4"], "play", function() return cfg.playOn end, function(v) cfg.playOn = v end)
+addToggle(pages["4"], "catLaser", function() return cfg.catLaserOn end, function(v) cfg.catLaserOn = v end)
+addToggle(pages["4"], "mail", function() return cfg.mailOn end, function(v) cfg.mailOn = v end)
+addToggle(pages["4"], "cook", function() return cfg.cookOn end, function(v) cfg.cookOn = v end)
+addToggle(pages["4"], "replay", function() return cfg.replayOn end, function(v) cfg.replayOn = v end)
+
+local function makeActBtn(parent, key, cb)
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(1, 0, 0, 32)
+	b.BackgroundColor3 = pal.card
+	b.Text = L(key)
+	b.TextColor3 = pal.text
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 11
+	b.ZIndex = 43
+	b.Parent = parent
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
+	b.MouseButton1Click:Connect(cb)
+	table.insert(uiRefs, function(p) b.BackgroundColor3 = p.card; b.Text = L(key); b.TextColor3 = p.text end)
+	return b
+end
+
+makeActBtn(pages["4"], "rejoin", function()
+	pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, player) end)
+end)
+makeActBtn(pages["4"], "lobby", function()
+	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if hrp then
+		for _, o in ipairs(workspace:GetDescendants()) do
+			if (o:IsA("BasePart") or o:IsA("Model")) and string.find(string.lower(o.Name), "lobby", 1, true) then
+				local ad = getAdornee(o)
+				if ad then tpSafe(hrp, ad.Position + Vector3.new(0, 3, 0)) break end
+			end
+		end
+	end
+end)
+
+for _, col in ipairs(PALETTES) do
+	local cb = Instance.new("TextButton")
+	cb.Size = UDim2.new(1, 0, 0, 30)
+	cb.BackgroundColor3 = pal.card
+	cb.Text = (cfg.lang == "vi") and col.vi or col.en
+	cb.TextColor3 = col.accent
+	cb.Font = Enum.Font.GothamBold
+	cb.TextSize = 11
+	cb.ZIndex = 43
+	cb.Parent = pages["5"]
+	Instance.new("UICorner", cb).CornerRadius = UDim.new(0, 7)
+	cb.MouseButton1Click:Connect(function()
+		cfg.accentId = col.id
+		refreshAllUI()
+	end)
+	table.insert(uiRefs, function(p)
+		cb.Text = (cfg.lang == "vi") and col.vi or col.en
+		cb.BackgroundColor3 = (cfg.accentId == col.id) and p.accent or p.card
+		cb.TextColor3 = (cfg.accentId == col.id) and Color3.fromRGB(10, 14, 22) or col.accent
+	end)
+end
+
+makeActBtn(pages["6"], "respawn", function()
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if hum then hum.Health = 0 end
+end)
+
+local tpBox = Instance.new("TextBox")
+tpBox.Size = UDim2.new(1, 0, 0, 28)
+tpBox.BackgroundColor3 = pal.card
+tpBox.Text = ""
+tpBox.PlaceholderText = L("tpPh")
+tpBox.TextColor3 = pal.text
+tpBox.PlaceholderColor3 = Color3.fromRGB(150, 160, 180)
+tpBox.Font = Enum.Font.Gotham
+tpBox.TextSize = 11
+tpBox.ZIndex = 43
+tpBox.Parent = pages["6"]
+Instance.new("UICorner", tpBox).CornerRadius = UDim.new(0, 7)
+
+makeActBtn(pages["6"], "tp", function()
+	local q = string.lower(tpBox.Text or "")
+	local myHrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if q ~= "" and myHrp then
+		for _, p in ipairs(Players:GetPlayers()) do
+			if p ~= player and (string.find(string.lower(p.Name), q, 1, true) or string.find(string.lower(p.DisplayName), q, 1, true)) then
+				local tHrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+				if tHrp then tpSafe(myHrp, (tHrp.CFrame * CFrame.new(0, 0, -3)).Position) break end
+			end
+		end
+	end
+end)
+
+makeActBtn(pages["6"], "lang", function()
+	cfg.lang = (cfg.lang == "vi") and "en" or "vi"
+	refreshAllUI()
+end)
+
+makeActBtn(pages["6"], "save", saveCfg)
+
+makeActBtn(pages["6"], "clear", function()
+	cfg.lang = "vi"
+	cfg.accentId = "Cyan"
+	cfg.wsOn = false; cfg.wsVal = 16; cfg.avoidOn = false
+	cfg.espPlr = false; cfg.espEnt = false
+	cfg.remEat = false; cfg.remPoop = false; cfg.remMail = false; cfg.remCat = false
+	cfg.brightOn = false; cfg.questOn = false; cfg.playOn = false
+	cfg.catLaserOn = false; cfg.mailOn = false; cfg.cookOn = false
+	cfg.replayOn = false
+	applyLight()
+	clearEsp()
+	saveCfg()
+	refreshAllUI()
+end)
+
+makeActBtn(pages["6"], "destroy", function()
+	cfg.brightOn = false
+	applyLight()
+	clearEsp()
+	gui:Destroy()
+end)
+
+table.insert(uiRefs, function(p)
+	tpBox.BackgroundColor3 = p.card
+	tpBox.PlaceholderText = L("tpPh")
+	tpBox.TextColor3 = p.text
+end)
+
+local wasMenuDragged = makeDraggable(menuBtn, menuBtn)
+makeDraggable(win, top)
+makeDraggable(floatBox, floatBar)
+
+local function setOpen(v)
+	win.Visible = v
+	floatBox.Visible = v
+end
+
+hideBtn.MouseButton1Click:Connect(function() setOpen(false) end)
+menuBtn.MouseButton1Click:Connect(function()
+	if not wasMenuDragged() then
+		setOpen(not win.Visible)
+	end
+end)
+
+setOpen(true)
+openTab("1")
+refreshAllUI()
+
+local accEsp, accLoop = 0, 0
+RunService.Heartbeat:Connect(function(dt)
+	if not gui or not gui.Parent then return end
+
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if hum and cfg.wsOn and hum.WalkSpeed ~= cfg.wsVal then
+		hum.WalkSpeed = cfg.wsVal
+	end
+
+	accEsp += dt
+	if accEsp >= 1.0 then
+		accEsp = 0
+		if cfg.espPlr or cfg.espEnt or cfg.remEat or cfg.remPoop or cfg.remMail or cfg.remCat then
+			refreshEspNow()
+		end
+	end
+
+	accLoop += dt
+	if accLoop >= 0.45 then
+		accLoop = 0
+		local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+
+		if hrp and not hrp.Anchored then
+			if cfg.avoidOn then
+				for _, o in ipairs(workspace:GetDescendants()) do
+					if (o:IsA("Model") or o:IsA("BasePart")) and not isPlrChar(o) then
+						local n = string.lower(o.Name)
+						if string.find(n, "monster", 1, true) or string.find(n, "quái", 1, true) then
+							local ad = getAdornee(o)
+							if ad and (ad.Position - hrp.Position).Magnitude <= 26 then
+								for _, b in ipairs(workspace:GetDescendants()) do
+									if (b:IsA("Model") or b:IsA("BasePart")) and string.find(string.lower(b.Name), "bed", 1, true) then
+										local bad = getAdornee(b)
+										if bad then
+											tpSafe(hrp, bad.Position + Vector3.new(0, 2.5, 0))
+											break
+										end
+									end
+								end
+								break
+							end
+						end
+					end
+				end
+			end
+
+			if cfg.catLaserOn then runCatLaser(hrp) end
+			if cfg.mailOn then fireNear(MAIL_W, hrp) end
+			if cfg.cookOn then fireNear(EAT_W, hrp) end
+
+			if cfg.questOn or cfg.playOn then
+				pcall(function()
+					for _, d in ipairs(workspace:GetDescendants()) do
+						if d:IsA("PointLight") or d:IsA("SpotLight") or d:IsA("SurfaceLight") then
+							d.Enabled = false
+						elseif d:IsA("BasePart") and hasWord(string.lower(d.Name .. " " .. pathText(d)), LIGHT_W) and d.Material == Enum.Material.Neon then
+							d.Material = Enum.Material.SmoothPlastic
+						end
+					end
+				end)
+				if not fireNear(MAIL_W, hrp) and not fireNear(EAT_W, hrp) and not fireNear(POOP_W, hrp) then
+					runCatLaser(hrp)
+				end
+			end
+		end
+
+		if cfg.replayOn then
+			for _, g in ipairs(pGui:GetDescendants()) do
+				if g:IsA("TextButton") and g.Visible then
+					local t = string.lower(g.Text .. " " .. g.Name)
+					if string.find(t, "replay", 1, true) or string.find(t, "restart", 1, true) or string.find(t, "chơi lại", 1, true) then
+						pcall(function()
+							for _, c in ipairs(getconnections(g.MouseButton1Click)) do c:Fire() end
+						end)
+					end
+				end
+			end
+		end
+	end
+end)
