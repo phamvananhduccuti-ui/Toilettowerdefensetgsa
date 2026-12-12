@@ -402,4 +402,3 @@ sv.RunService.Heartbeat:Connect(function()
     local now = os.clock()
     local scanGap = G.Cfg.LowLag and 1.4 or 0.8
     local espGap = G.Cfg.LowL
-
