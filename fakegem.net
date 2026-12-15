@@ -1,0 +1,410 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local LocalPlayer = Players.LocalPlayer
+
+local function getGuiParent()
+	local ok, coreGui = pcall(function()
+		return game:GetService("CoreGui")
+	end)
+	if ok and coreGui then
+		local testFolder = Instance.new("Folder")
+		testFolder.Name = "FakeSendPersistProbe"
+		local canParent = pcall(function()
+			testFolder.Parent = coreGui
+		end)
+		testFolder:Destroy()
+		if canParent then
+			return coreGui
+		end
+	end
+	return LocalPlayer:WaitForChild("PlayerGui")
+end
+
+local guiParent = getGuiParent()
+local oldGui = guiParent:FindFirstChild("FakeGemSendPersistentGui")
+if oldGui then
+	oldGui:Destroy()
+end
+
+local Engine = {
+	KeepFakeRunning = true,
+	FakeGems = 999999,
+	FakeCoins = 9999999,
+	SavedTexts = {},
+	Connections = {},
+}
+
+local function formatNumber(n)
+	local num = math.max(0, math.floor(tonumber(n) or 0))
+	local s = tostring(num)
+	while true do
+		local k
+		s, k = string.gsub(s, "^(-?%d+)(%d%d%d)", "%1,%2")
+		if k == 0 then
+			break
+		end
+	end
+	return s
+end
+
+local function isNumericText(txt)
+	if type(txt) ~= "string" then
+		return false
+	end
+	local clean = txt:gsub("[%s,%.%$KMBkmb]", "")
+	return clean ~= "" and tonumber(clean) ~= nil
+end
+
+local function detectCurrency(label)
+	local full = string.lower(label:GetFullName())
+	local txt = string.lower(tostring(label.Text))
+	if string.find(full, "gem", 1, true) or string.find(full, "diamond", 1, true) or string.find(txt, "gem", 1, true) then
+		return "gem"
+	end
+	if string.find(full, "coin", 1, true) or string.find(full, "cash", 1, true) or string.find(full, "money", 1, true) or string.find(txt, "coin", 1, true) then
+		return "coin"
+	end
+	return nil
+end
+
+local function syncAllVisuals(ignoreGui)
+	if not Engine.KeepFakeRunning then
+		return
+	end
+	local playerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	if not playerGui then
+		return
+	end
+
+	for _, desc in ipairs(playerGui:GetDescendants()) do
+		if desc:IsA("TextLabel") and (not ignoreGui or not desc:IsDescendantOf(ignoreGui)) and isNumericText(desc.Text) then
+			local kind = detectCurrency(desc)
+			if kind == "gem" then
+				if Engine.SavedTexts[desc] == nil then
+					Engine.SavedTexts[desc] = desc.Text
+				end
+				local gStr = formatNumber(Engine.FakeGems)
+				if desc.Text ~= gStr then
+					desc.Text = gStr
+				end
+			elseif kind == "coin" then
+				if Engine.SavedTexts[desc] == nil then
+					Engine.SavedTexts[desc] = desc.Text
+				end
+				local cStr = formatNumber(Engine.FakeCoins)
+				if desc.Text ~= cStr then
+					desc.Text = cStr
+				end
+			end
+		end
+	end
+end
+
+local function stopAllFake()
+	Engine.KeepFakeRunning = false
+	for label, orig in pairs(Engine.SavedTexts) do
+		if label and label.Parent then
+			pcall(function()
+				label.Text = orig
+			end)
+		end
+		Engine.SavedTexts[label] = nil
+	end
+	for _, conn in ipairs(Engine.Connections) do
+		if conn and typeof(conn) == "RBXScriptConnection" and conn.Connected then
+			conn:Disconnect()
+		end
+	end
+	table.clear(Engine.Connections)
+end
+
+local function makeDraggable(frame, handle)
+	local target = handle or frame
+	local activeInput = nil
+	local startMouse = nil
+	local startPos = nil
+
+	table.insert(Engine.Connections, target.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			if activeInput == nil then
+				activeInput = input
+				startMouse = input.Position
+				startPos = frame.Position
+			end
+		end
+	end))
+
+	table.insert(Engine.Connections, UserInputService.InputChanged:Connect(function(input)
+		if input == activeInput and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			local delta = input.Position - startMouse
+			frame.Position = UDim2.new(
+				startPos.X.Scale,
+				startPos.X.Offset + delta.X,
+				startPos.Y.Scale,
+				startPos.Y.Offset + delta.Y
+			)
+		end
+	end))
+
+	table.insert(Engine.Connections, UserInputService.InputEnded:Connect(function(input)
+		if input == activeInput then
+			activeInput = nil
+		end
+	end))
+end
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "FakeGemSendPersistentGui"
+screenGui.ResetOnSpawn = false
+screenGui.IgnoreGuiInset = true
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+screenGui.DisplayOrder = 999
+screenGui.Parent = guiParent
+
+local panel = Instance.new("Frame")
+panel.Name = "MainPanel"
+panel.Size = UDim2.new(0, 266, 0, 258)
+panel.Position = UDim2.new(0.62, 0, 0.2, 0)
+panel.BackgroundColor3 = Color3.fromRGB(20, 24, 34)
+panel.BorderSizePixel = 0
+panel.Visible = true
+panel.ZIndex = 20
+panel.Parent = screenGui
+Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 10)
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -20, 0, 24)
+title.Position = UDim2.new(0, 10, 0, 4)
+title.BackgroundTransparency = 1
+title.TextColor3 = Color3.fromRGB(240, 246, 255)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 12
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Text = "FAKE GEM & GỬI (DUY TRÌ KHI ĐÓNG)"
+title.ZIndex = 21
+title.Parent = panel
+
+local gemLine = Instance.new("TextLabel")
+gemLine.Size = UDim2.new(1, -20, 0, 18)
+gemLine.Position = UDim2.new(0, 10, 0, 30)
+gemLine.BackgroundTransparency = 1
+gemLine.TextColor3 = Color3.fromRGB(115, 225, 255)
+gemLine.Font = Enum.Font.GothamBold
+gemLine.TextSize = 12
+gemLine.TextXAlignment = Enum.TextXAlignment.Left
+gemLine.Text = "Fake Gems: " .. formatNumber(Engine.FakeGems)
+gemLine.ZIndex = 21
+gemLine.Parent = panel
+
+local coinLine = Instance.new("TextLabel")
+coinLine.Size = UDim2.new(1, -20, 0, 18)
+coinLine.Position = UDim2.new(0, 10, 0, 48)
+coinLine.BackgroundTransparency = 1
+coinLine.TextColor3 = Color3.fromRGB(255, 215, 95)
+coinLine.Font = Enum.Font.GothamBold
+coinLine.TextSize = 12
+coinLine.TextXAlignment = Enum.TextXAlignment.Left
+coinLine.Text = "Fake Coins: " .. formatNumber(Engine.FakeCoins)
+coinLine.ZIndex = 21
+coinLine.Parent = panel
+
+-- Ô nhập số dư fake hiện tại
+local setGemBox = Instance.new("TextBox")
+setGemBox.Size = UDim2.new(0.48, -12, 0, 26)
+setGemBox.Position = UDim2.new(0, 10, 0, 72)
+setGemBox.BackgroundColor3 = Color3.fromRGB(34, 40, 56)
+setGemBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+setGemBox.PlaceholderText = "Số Gem fake"
+setGemBox.Text = tostring(Engine.FakeGems)
+setGemBox.Font = Enum.Font.Gotham
+setGemBox.TextSize = 12
+setGemBox.ClearTextOnFocus = false
+setGemBox.ZIndex = 21
+setGemBox.Parent = panel
+Instance.new("UICorner", setGemBox).CornerRadius = UDim.new(0, 6)
+
+local setCoinBox = Instance.new("TextBox")
+setCoinBox.Size = UDim2.new(0.48, -12, 0, 26)
+setCoinBox.Position = UDim2.new(0.52, 2, 0, 72)
+setCoinBox.BackgroundColor3 = Color3.fromRGB(34, 40, 56)
+setCoinBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+setCoinBox.PlaceholderText = "Số Coin fake"
+setCoinBox.Text = tostring(Engine.FakeCoins)
+setCoinBox.Font = Enum.Font.Gotham
+setCoinBox.TextSize = 12
+setCoinBox.ClearTextOnFocus = false
+setCoinBox.ZIndex = 21
+setCoinBox.Parent = panel
+Instance.new("UICorner", setCoinBox).CornerRadius = UDim.new(0, 6)
+
+local applySetBtn = Instance.new("TextButton")
+applySetBtn.Size = UDim2.new(1, -20, 0, 28)
+applySetBtn.Position = UDim2.new(0, 10, 0, 104)
+applySetBtn.BackgroundColor3 = Color3.fromRGB(45, 145, 95)
+applySetBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+applySetBtn.Font = Enum.Font.GothamBold
+applySetBtn.TextSize = 11
+applySetBtn.Text = "CẬP NHẬT SỐ FAKE"
+applySetBtn.ZIndex = 21
+applySetBtn.Parent = panel
+Instance.new("UICorner", applySetBtn).CornerRadius = UDim.new(0, 6)
+
+-- Ô nhập số Gem và Coin muốn gửi
+local sendGemBox = Instance.new("TextBox")
+sendGemBox.Size = UDim2.new(0.48, -12, 0, 26)
+sendGemBox.Position = UDim2.new(0, 10, 0, 138)
+sendGemBox.BackgroundColor3 = Color3.fromRGB(34, 40, 56)
+sendGemBox.TextColor3 = Color3.fromRGB(115, 225, 255)
+sendGemBox.PlaceholderText = "Nhập Gem gửi"
+sendGemBox.Text = "100"
+sendGemBox.Font = Enum.Font.Gotham
+sendGemBox.TextSize = 12
+sendGemBox.ClearTextOnFocus = false
+sendGemBox.ZIndex = 21
+sendGemBox.Parent = panel
+Instance.new("UICorner", sendGemBox).CornerRadius = UDim.new(0, 6)
+
+local sendCoinBox = Instance.new("TextBox")
+sendCoinBox.Size = UDim2.new(0.48, -12, 0, 26)
+sendCoinBox.Position = UDim2.new(0.52, 2, 0, 138)
+sendCoinBox.BackgroundColor3 = Color3.fromRGB(34, 40, 56)
+sendCoinBox.TextColor3 = Color3.fromRGB(255, 215, 95)
+sendCoinBox.PlaceholderText = "Nhập Coin gửi"
+sendCoinBox.Text = "100"
+sendCoinBox.Font = Enum.Font.Gotham
+sendCoinBox.TextSize = 12
+sendCoinBox.ClearTextOnFocus = false
+sendCoinBox.ZIndex = 21
+sendCoinBox.Parent = panel
+Instance.new("UICorner", sendCoinBox).CornerRadius = UDim.new(0, 6)
+
+local sendFakeBtn = Instance.new("TextButton")
+sendFakeBtn.Size = UDim2.new(1, -20, 0, 28)
+sendFakeBtn.Position = UDim2.new(0, 10, 0, 170)
+sendFakeBtn.BackgroundColor3 = Color3.fromRGB(60, 110, 185)
+sendFakeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+sendFakeBtn.Font = Enum.Font.GothamBold
+sendFakeBtn.TextSize = 11
+sendFakeBtn.Text = "GỬI & TRỪ SỐ FAKE"
+sendFakeBtn.ZIndex = 21
+sendFakeBtn.Parent = panel
+Instance.new("UICorner", sendFakeBtn).CornerRadius = UDim.new(0, 6)
+
+local closeKeepBtn = Instance.new("TextButton")
+closeKeepBtn.Size = UDim2.new(0.48, -12, 0, 26)
+closeKeepBtn.Position = UDim2.new(0, 10, 0, 204)
+closeKeepBtn.BackgroundColor3 = Color3.fromRGB(70, 82, 108)
+closeKeepBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+closeKeepBtn.Font = Enum.Font.GothamBold
+closeKeepBtn.TextSize = 10
+closeKeepBtn.Text = "TẮT MENU (GIỮ FAKE)"
+closeKeepBtn.ZIndex = 21
+closeKeepBtn.Parent = panel
+Instance.new("UICorner", closeKeepBtn).CornerRadius = UDim.new(0, 6)
+
+local stopFakeBtn = Instance.new("TextButton")
+stopFakeBtn.Size = UDim2.new(0.48, -12, 0, 26)
+stopFakeBtn.Position = UDim2.new(0.52, 2, 0, 204)
+stopFakeBtn.BackgroundColor3 = Color3.fromRGB(165, 55, 55)
+stopFakeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+stopFakeBtn.Font = Enum.Font.GothamBold
+stopFakeBtn.TextSize = 10
+stopFakeBtn.Text = "DỪNG HẲN FAKE"
+stopFakeBtn.ZIndex = 21
+stopFakeBtn.Parent = panel
+Instance.new("UICorner", stopFakeBtn).CornerRadius = UDim.new(0, 6)
+
+local statusLbl = Instance.new("TextLabel")
+statusLbl.Size = UDim2.new(1, -20, 0, 18)
+statusLbl.Position = UDim2.new(0, 10, 0, 234)
+statusLbl.BackgroundTransparency = 1
+statusLbl.TextColor3 = Color3.fromRGB(145, 235, 175)
+statusLbl.Font = Enum.Font.Gotham
+statusLbl.TextSize = 11
+statusLbl.TextXAlignment = Enum.TextXAlignment.Left
+statusLbl.Text = "Đang duy trì fake..."
+statusLbl.ZIndex = 21
+statusLbl.Parent = panel
+
+makeDraggable(panel, title)
+
+local function refreshMenuTexts()
+	gemLine.Text = "Fake Gems: " .. formatNumber(Engine.FakeGems)
+	coinLine.Text = "Fake Coins: " .. formatNumber(Engine.FakeCoins)
+	setGemBox.Text = tostring(Engine.FakeGems)
+	setCoinBox.Text = tostring(Engine.FakeCoins)
+end
+
+table.insert(Engine.Connections, applySetBtn.MouseButton1Click:Connect(function()
+	Engine.FakeGems = math.max(0, math.floor(tonumber(setGemBox.Text) or 0))
+	Engine.FakeCoins = math.max(0, math.floor(tonumber(setCoinBox.Text) or 0))
+	Engine.KeepFakeRunning = true
+	refreshMenuTexts()
+	syncAllVisuals(screenGui)
+	statusLbl.Text = "Đã cập nhật & duy trì số fake"
+end))
+
+table.insert(Engine.Connections, sendFakeBtn.MouseButton1Click:Connect(function()
+	local gSend = math.max(0, math.floor(tonumber(sendGemBox.Text) or 0))
+	local cSend = math.max(0, math.floor(tonumber(sendCoinBox.Text) or 0))
+	if gSend == 0 and cSend == 0 then
+		statusLbl.Text = "Nhập số Gem hoặc Coin cần gửi"
+		return
+	end
+	if Engine.FakeGems < gSend or Engine.FakeCoins < cSend then
+		statusLbl.Text = "Không đủ số fake để gửi"
+		return
+	end
+	Engine.FakeGems = Engine.FakeGems - gSend
+	Engine.FakeCoins = Engine.FakeCoins - cSend
+	Engine.KeepFakeRunning = true
+	refreshMenuTexts()
+	syncAllVisuals(screenGui)
+	statusLbl.Text = string.format("Đã gửi fake: -%d Gem, -%d Coin", gSend, cSend)
+end))
+
+table.insert(Engine.Connections, closeKeepBtn.MouseButton1Click:Connect(function()
+	Engine.KeepFakeRunning = true
+	syncAllVisuals(screenGui)
+	if screenGui and screenGui.Parent then
+		screenGui:Destroy()
+	end
+end))
+
+table.insert(Engine.Connections, stopFakeBtn.MouseButton1Click:Connect(function()
+	stopAllFake()
+	if screenGui and screenGui.Parent then
+		screenGui:Destroy()
+	end
+end))
+
+local plrGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+if plrGui then
+	table.insert(Engine.Connections, plrGui.DescendantAdded:Connect(function(desc)
+		if not Engine.KeepFakeRunning then
+			return
+		end
+		if desc:IsA("TextLabel") then
+			task.defer(function()
+				if Engine.KeepFakeRunning and desc.Parent and (not screenGui.Parent or not desc:IsDescendantOf(screenGui)) then
+					syncAllVisuals(screenGui)
+				end
+			end)
+		end
+	end))
+end
+
+local lastTick = os.clock()
+table.insert(Engine.Connections, RunService.Heartbeat:Connect(function()
+	if not Engine.KeepFakeRunning then
+		return
+	end
+	if os.clock() - lastTick >= 1 then
+		lastTick = os.clock()
+		syncAllVisuals(screenGui)
+	end
+end))
+
+syncAllVisuals(screenGui)
